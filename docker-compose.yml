@@ -1,0 +1,69 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    expose:
+      - "5432"
+    networks:
+      - tracker_internal
+
+  api:
+    image: ziyad188/personal-tracker:api
+    build:
+      context: ./backend
+    environment:
+      APP_DEBUG: ${APP_DEBUG}
+      ENVIRONMENT: ${ENVIRONMENT}
+      DATABASE_URL: ${DATABASE_URL}
+      CORS_ORIGINS: ${CORS_ORIGINS}
+      CREATE_TABLES_ON_STARTUP: ${CREATE_TABLES_ON_STARTUP}
+      LOG_LEVEL: ${LOG_LEVEL}
+      AUTH_SECRET_KEY: ${AUTH_SECRET_KEY}
+      ACCESS_TOKEN_MINUTES: ${ACCESS_TOKEN_MINUTES}
+      REFRESH_TOKEN_DAYS: ${REFRESH_TOKEN_DAYS}
+      PASSWORD_RESET_TOKEN_MINUTES: ${PASSWORD_RESET_TOKEN_MINUTES}
+      INITIAL_OWNER_EMAIL: ${INITIAL_OWNER_EMAIL}
+      INITIAL_OWNER_PASSWORD: ${INITIAL_OWNER_PASSWORD}
+      INITIAL_OWNER_NAME: ${INITIAL_OWNER_NAME}
+    depends_on:
+      db:
+        condition: service_healthy
+    expose:
+      - "8000"
+    networks:
+      - tracker_internal
+
+  ui:
+    image: ziyad188/personal-tracker:ui
+    build:
+      context: .
+      args:
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL}
+        API_INTERNAL_URL: ${API_INTERNAL_URL}
+    environment:
+      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL}
+      API_INTERNAL_URL: ${API_INTERNAL_URL}
+    depends_on:
+      - api
+    ports:
+      - "5080:3000"
+    networks:
+      - tracker_internal
+
+volumes:
+  pgdata:
+
+networks:
+  tracker_internal:
+    name: personal-tracker-internal
+    driver: bridge
