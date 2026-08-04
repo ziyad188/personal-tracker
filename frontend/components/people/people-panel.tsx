@@ -692,62 +692,72 @@ export function PeoplePanel() {
                     </div>
                   </div>
                 </div>
-
-                <ActionPanel
-                  accountId={accountId}
-                  activityDate={activityDate}
-                  amount={amount}
-                  contactEmail={contactEmail}
-                  contactName={contactName}
-                  contactPhone={contactPhone}
-                  deactivating={deactivating}
-                  description={description}
-                  dueDate={dueDate}
-                  ledger={ledger}
-                  mode={mode}
-                  moneyAccounts={moneyAccounts}
-                  openBorrowings={selectedOpenBorrowings}
-                  openReceivables={selectedOpenReceivables}
-                  panelMode={panelMode}
-                  repaymentAmount={repaymentAmount}
-                  repaymentDate={repaymentDate}
-                  repaymentKind={repaymentKind}
-                  selectedBorrowingId={selectedBorrowingId}
-                  selectedBorrowings={selectedBorrowings}
-                  selectedContact={selectedContact}
-                  selectedReceivableId={selectedReceivableId}
-                  selectedReceivables={selectedReceivables}
-                  setActivityDate={setActivityDate}
-                  setAmount={setAmount}
-                  setContactEmail={setContactEmail}
-                  setContactName={setContactName}
-                  setContactPhone={setContactPhone}
-                  setDescription={setDescription}
-                  setDueDate={setDueDate}
-                  setMode={setMode}
-                  setPanelMode={setPanelMode}
-                  setRepaymentAmount={setRepaymentAmount}
-                  setRepaymentDate={setRepaymentDate}
-                  setRepaymentKind={setRepaymentKind}
-                  setSelectedBorrowingId={setSelectedBorrowingId}
-                  setSelectedReceivableId={setSelectedReceivableId}
-                  setWriteOffAmount={setWriteOffAmount}
-                  submitting={submitting}
-                  writeOffAmount={writeOffAmount}
-                  onAccountChange={handleAccountChange}
-                  onCreateContact={handleCreateContact}
-                  onCreateRecord={handleCreateRecord}
-                  onDeactivateContact={handleDeactivateContact}
-                  onRepayment={handleRepayment}
-                  onWriteOff={handleWriteOff}
-                />
               </>
+            ) : null}
+
+            {selectedContact || panelMode === "contact" ? (
+              <ActionPanel
+                accountId={accountId}
+                activityDate={activityDate}
+                amount={amount}
+                contactEmail={contactEmail}
+                contactName={contactName}
+                contactPhone={contactPhone}
+                deactivating={deactivating}
+                description={description}
+                dueDate={dueDate}
+                ledger={ledger}
+                mode={mode}
+                moneyAccounts={moneyAccounts}
+                openBorrowings={selectedOpenBorrowings}
+                openReceivables={selectedOpenReceivables}
+                panelMode={panelMode}
+                repaymentAmount={repaymentAmount}
+                repaymentDate={repaymentDate}
+                repaymentKind={repaymentKind}
+                selectedBorrowingId={selectedBorrowingId}
+                selectedBorrowings={selectedBorrowings}
+                selectedContact={selectedContact}
+                selectedReceivableId={selectedReceivableId}
+                selectedReceivables={selectedReceivables}
+                setActivityDate={setActivityDate}
+                setAmount={setAmount}
+                setContactEmail={setContactEmail}
+                setContactName={setContactName}
+                setContactPhone={setContactPhone}
+                setDescription={setDescription}
+                setDueDate={setDueDate}
+                setMode={setMode}
+                setPanelMode={setPanelMode}
+                setRepaymentAmount={setRepaymentAmount}
+                setRepaymentDate={setRepaymentDate}
+                setRepaymentKind={setRepaymentKind}
+                setSelectedBorrowingId={setSelectedBorrowingId}
+                setSelectedReceivableId={setSelectedReceivableId}
+                setWriteOffAmount={setWriteOffAmount}
+                submitting={submitting}
+                writeOffAmount={writeOffAmount}
+                onAccountChange={handleAccountChange}
+                onCreateContact={handleCreateContact}
+                onCreateRecord={handleCreateRecord}
+                onDeactivateContact={handleDeactivateContact}
+                onRepayment={handleRepayment}
+                onWriteOff={handleWriteOff}
+              />
             ) : (
               <EmptyState>
                 <UserRound className="mx-auto h-7 w-7 text-[#d6ff63]" />
                 <p className="mt-3 text-sm font-semibold text-[#f7fbf5]">
                   Add a contact to start a people ledger.
                 </p>
+                <Button
+                  className="mt-4 bg-[#d6ff63] text-[#101512]"
+                  onClick={() => setPanelMode("contact")}
+                  type="button"
+                >
+                  <Plus className="h-4 w-4" />
+                  Add person
+                </Button>
               </EmptyState>
             )}
           </div>

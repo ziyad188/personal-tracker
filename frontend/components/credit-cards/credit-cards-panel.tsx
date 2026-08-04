@@ -737,78 +737,88 @@ export function CreditCardsPanel() {
                     </div>
                   </div>
                 </div>
-
-                <ActionPanel
-                  action={action}
-                  amount={amount}
-                  billingDay={billingDay}
-                  cardNumber={cardNumber}
-                  categoryId={categoryId}
-                  creditLimit={creditLimit}
-                  currency={currency}
-                  defaultPaymentAccountId={defaultPaymentAccountId}
-                  description={description}
-                  dueDay={dueDay}
-                  expenseCategories={expenseCategories}
-                  institution={institution}
-                  merchants={merchants}
-                  merchantId={merchantId}
-                  name={name}
-                  network={network}
-                  panelMode={panelMode}
-                  paymentAccountId={paymentAccountId}
-                  paymentAccounts={paymentAccounts}
-                  selectedCard={selectedCard}
-                  selectedStatementId={selectedStatementId}
-                  setAction={setAction}
-                  setAmount={setAmount}
-                  setBillingDay={setBillingDay}
-                  setCardNumber={setCardNumber}
-                  setCategoryId={setCategoryId}
-                  setCreditLimit={setCreditLimit}
-                  setCurrency={setCurrency}
-                  setDefaultPaymentAccountId={setDefaultPaymentAccountId}
-                  setDescription={setDescription}
-                  setDueDay={setDueDay}
-                  setInstitution={setInstitution}
-                  setMerchantId={setMerchantId}
-                  setName={setName}
-                  setNetwork={setNetwork}
-                  setPanelMode={setPanelMode}
-                  setPaymentAccountId={setPaymentAccountId}
-                  setSelectedStatementId={setSelectedStatementId}
-                  setStatementDueDate={setStatementDueDate}
-                  setStatementEndDate={setStatementEndDate}
-                  setStatementMinimumDue={setStatementMinimumDue}
-                  setStatementPaymentAmount={setStatementPaymentAmount}
-                  setStatementStartDate={setStatementStartDate}
-                  setTransactionDate={setTransactionDate}
-                  statementDetail={statementDetail}
-                  statementDueDate={statementDueDate}
-                  statementEndDate={statementEndDate}
-                  statementMinimumDue={statementMinimumDue}
-                  statementPaymentAmount={statementPaymentAmount}
-                  statements={statements}
-                  statementStartDate={statementStartDate}
-                  submitting={submitting}
-                  summary={summary}
-                  transactionDate={transactionDate}
-                  transactions={transactions}
-                  activityTotals={activityTotals}
-                  onCreateCard={handleCreateCard}
-                  onCreateStatement={handleCreateStatement}
-                  onGenerateStatement={handleGenerateStatement}
-                  onPostActivity={handleCardAction}
-                  onReconcileStatement={handleReconcileStatement}
-                  onStatementPayment={handleStatementPayment}
-                />
               </>
+            ) : null}
+
+            {selectedCard || panelMode === "new-card" ? (
+              <ActionPanel
+                action={action}
+                amount={amount}
+                billingDay={billingDay}
+                cardNumber={cardNumber}
+                categoryId={categoryId}
+                creditLimit={creditLimit}
+                currency={currency}
+                defaultPaymentAccountId={defaultPaymentAccountId}
+                description={description}
+                dueDay={dueDay}
+                expenseCategories={expenseCategories}
+                institution={institution}
+                merchants={merchants}
+                merchantId={merchantId}
+                name={name}
+                network={network}
+                panelMode={panelMode}
+                paymentAccountId={paymentAccountId}
+                paymentAccounts={paymentAccounts}
+                selectedCard={selectedCard}
+                selectedStatementId={selectedStatementId}
+                setAction={setAction}
+                setAmount={setAmount}
+                setBillingDay={setBillingDay}
+                setCardNumber={setCardNumber}
+                setCategoryId={setCategoryId}
+                setCreditLimit={setCreditLimit}
+                setCurrency={setCurrency}
+                setDefaultPaymentAccountId={setDefaultPaymentAccountId}
+                setDescription={setDescription}
+                setDueDay={setDueDay}
+                setInstitution={setInstitution}
+                setMerchantId={setMerchantId}
+                setName={setName}
+                setNetwork={setNetwork}
+                setPanelMode={setPanelMode}
+                setPaymentAccountId={setPaymentAccountId}
+                setSelectedStatementId={setSelectedStatementId}
+                setStatementDueDate={setStatementDueDate}
+                setStatementEndDate={setStatementEndDate}
+                setStatementMinimumDue={setStatementMinimumDue}
+                setStatementPaymentAmount={setStatementPaymentAmount}
+                setStatementStartDate={setStatementStartDate}
+                setTransactionDate={setTransactionDate}
+                statementDetail={statementDetail}
+                statementDueDate={statementDueDate}
+                statementEndDate={statementEndDate}
+                statementMinimumDue={statementMinimumDue}
+                statementPaymentAmount={statementPaymentAmount}
+                statements={statements}
+                statementStartDate={statementStartDate}
+                submitting={submitting}
+                summary={summary}
+                transactionDate={transactionDate}
+                transactions={transactions}
+                activityTotals={activityTotals}
+                onCreateCard={handleCreateCard}
+                onCreateStatement={handleCreateStatement}
+                onGenerateStatement={handleGenerateStatement}
+                onPostActivity={handleCardAction}
+                onReconcileStatement={handleReconcileStatement}
+                onStatementPayment={handleStatementPayment}
+              />
             ) : (
               <EmptyState>
                 <CreditCardIcon className="mx-auto h-7 w-7 text-[#d6ff63]" />
                 <p className="mt-3 text-sm font-semibold text-[#f7fbf5]">
                   Add a credit card to start tracking.
                 </p>
+                <Button
+                  className="mt-4 bg-[#d6ff63] text-[#101512]"
+                  onClick={() => setPanelMode("new-card")}
+                  type="button"
+                >
+                  <Plus className="h-4 w-4" />
+                  Add card
+                </Button>
               </EmptyState>
             )}
           </div>
