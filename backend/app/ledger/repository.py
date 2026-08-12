@@ -25,7 +25,9 @@ class LedgerRepository:
         result = await self.db.scalars(
             select(Transaction)
             .options(
-                selectinload(Transaction.entries).selectinload(TransactionEntry.account),
+                selectinload(Transaction.entries)
+                .selectinload(TransactionEntry.account)
+                .selectinload(Account.institution),
             )
             .where(Transaction.id == transaction_id)
         )
@@ -47,7 +49,9 @@ class LedgerRepository:
         statement = (
             select(Transaction)
             .options(
-                selectinload(Transaction.entries).selectinload(TransactionEntry.account),
+                selectinload(Transaction.entries)
+                .selectinload(TransactionEntry.account)
+                .selectinload(Account.institution),
             )
             .where(Transaction.user_id == user_id)
             .order_by(Transaction.transaction_date.desc(), Transaction.created_at.desc())
@@ -92,7 +96,9 @@ class LedgerRepository:
         result = await self.db.scalars(
             select(TransactionEntry)
             .join(Transaction, Transaction.id == TransactionEntry.transaction_id)
-            .options(selectinload(TransactionEntry.account))
+            .options(
+                selectinload(TransactionEntry.account).selectinload(Account.institution)
+            )
             .where(
                 TransactionEntry.user_id == user_id,
                 TransactionEntry.account_id == account_id,

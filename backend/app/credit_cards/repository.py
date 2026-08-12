@@ -5,6 +5,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from app.accounts.models import Account
 from app.credit_cards.models import (
     CreditCard,
     CreditCardPayment,
@@ -122,7 +123,9 @@ class CreditCardRepository:
             select(Transaction)
             .join(TransactionEntry, TransactionEntry.transaction_id == Transaction.id)
             .options(
-                selectinload(Transaction.entries).selectinload(TransactionEntry.account),
+                selectinload(Transaction.entries)
+                .selectinload(TransactionEntry.account)
+                .selectinload(Account.institution),
             )
             .where(
                 Transaction.user_id == user_id,
@@ -145,7 +148,9 @@ class CreditCardRepository:
             select(Transaction)
             .join(TransactionEntry, TransactionEntry.transaction_id == Transaction.id)
             .options(
-                selectinload(Transaction.entries).selectinload(TransactionEntry.account),
+                selectinload(Transaction.entries)
+                .selectinload(TransactionEntry.account)
+                .selectinload(Account.institution),
             )
             .where(
                 Transaction.user_id == user_id,

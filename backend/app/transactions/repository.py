@@ -143,7 +143,9 @@ class TransactionWorkflowRepository:
         query = (
             select(Transaction)
             .options(
-                selectinload(Transaction.entries).selectinload(TransactionEntry.account),
+                selectinload(Transaction.entries)
+                .selectinload(TransactionEntry.account)
+                .selectinload(Account.institution),
             )
             .where(Transaction.user_id == user_id)
             .order_by(Transaction.transaction_date.desc(), Transaction.created_at.desc())
