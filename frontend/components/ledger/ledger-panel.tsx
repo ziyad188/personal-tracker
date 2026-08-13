@@ -18,6 +18,11 @@ import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { PanelSkeleton } from "@/components/ui/skeleton";
+import { useConfirm } from "@/components/providers/confirm-provider";
+import { useSettings } from "@/components/providers/settings-provider";
+import { useToast } from "@/components/providers/toast-provider";
+import { getErrorMessage } from "@/lib/api/error";
 import { listAccounts, type Account } from "@/lib/api/accounts";
 import {
   createLedgerTransaction,
@@ -52,6 +57,8 @@ const statusFilters: Array<{
 const today = new Date().toISOString().slice(0, 10);
 
 export function LedgerPanel() {
+  const confirm = useConfirm();
+  const toast = useToast();
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [transactions, setTransactions] = useState<LedgerTransaction[]>([]);
   const [entryAccountId, setEntryAccountId] = useState("");
@@ -272,36 +279,47 @@ export function LedgerPanel() {
     setSubmitting(false);
   }
 
-  async function handleReverse(transactionId: string) {
+  async function handleReverse(transactionId: string, description: string) {
     const accessToken = getAccessToken();
     if (!accessToken) return;
+
+    const confirmed = await confirm({
+      title: `Reverse "${description}"?`,
+      description:
+        "This posts an offsetting entry and cannot be undone. The original transaction stays in history as reversed.",
+      confirmLabel: "Reverse",
+      destructive: true,
+    });
+    if (!confirmed) return;
 
     setReversingId(transactionId);
     setError("");
     setStatus("");
+    let lastError: unknown = null;
     const response = await reverseLedgerTransaction(
       accessToken,
       transactionId,
-    ).catch(() => {
-      setError("Unable to reverse transaction.");
+    ).catch((err) => {
+      lastError = err;
       return null;
     });
     if (response?.data) {
       setSelectedTransactionId(response.data.id);
-      setStatus("Reversal posted.");
+      toast.success("Reversal posted.");
       await loadWorkspace();
       if (entryAccountId) {
         await loadEntries(entryAccountId);
       }
+    } else {
+      toast.error(getErrorMessage(lastError, "Unable to reverse transaction."));
     }
     setReversingId(null);
   }
 
   if (loading) {
     return (
-      <div className="flex min-h-80 items-center justify-center text-sm font-medium text-[#a9baaf]">
-        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-        Loading ledger...
+      <div className="p-4 sm:p-6">
+        <PanelSkeleton />
       </div>
     );
   }
@@ -329,7 +347,7 @@ export function LedgerPanel() {
         </Button>
       </section>
 
-      <section className="grid gap-3 border-b border-[#304039] px-4 py-4 sm:px-6 lg:grid-cols-4">
+      <section className="grid gap-3 border-b border-[#304039] px-4 py-4 sm:grid-cols-2 sm:px-6 lg:grid-cols-4">
         <MetricBlock
           icon={BookOpenCheck}
           label="Running balance"
@@ -367,8 +385,8 @@ export function LedgerPanel() {
       ) : null}
 
       <section className="grid gap-5 p-4 sm:p-6 xl:grid-cols-[0.74fr_1.26fr]">
-        <div className="grid content-start gap-5 rounded-lg border border-[#304039] bg-[#17231e] p-5">
-          <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="grid min-w-0 content-start gap-5 rounded-lg border border-[#304039] bg-[#17231e] p-5">
+          <div className="flex min-w-0 flex-wrap items-center justify-between gap-4">
             <div>
               <h2 className="text-2xl font-semibold tracking-normal">
                 Ledger listing
@@ -387,8 +405,8 @@ export function LedgerPanel() {
             </button>
           </div>
 
-          <div className="grid items-end gap-3 lg:grid-cols-[1fr_220px_180px]">
-            <label className="grid gap-2 text-sm font-semibold text-[#e8f1e8]">
+          <div className="flex flex-wrap items-end gap-3">
+            <label className="grid min-w-[200px] flex-1 gap-2 text-sm font-semibold text-[#e8f1e8]">
               Search
               <div className="relative">
                 <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#819287]" />
@@ -400,33 +418,37 @@ export function LedgerPanel() {
                 />
               </div>
             </label>
-            <DarkSelect
-              label="Account filter"
-              onChange={setAccountFilter}
-              value={accountFilter}
-            >
-              <option value="ALL">All accounts</option>
-              {accounts.map((account) => (
-                <option key={account.id} value={account.id}>
-                  {account.name}
-                </option>
-              ))}
-            </DarkSelect>
-            <DarkSelect
-              label="Status"
-              onChange={(value) =>
-                setStatusFilter(
-                  value as (typeof statusFilters)[number]["value"],
-                )
-              }
-              value={statusFilter}
-            >
-              {statusFilters.map((filter) => (
-                <option key={filter.value} value={filter.value}>
-                  {filter.label}
-                </option>
-              ))}
-            </DarkSelect>
+            <div className="min-w-[180px] flex-1">
+              <DarkSelect
+                label="Account filter"
+                onChange={setAccountFilter}
+                value={accountFilter}
+              >
+                <option value="ALL">All accounts</option>
+                {accounts.map((account) => (
+                  <option key={account.id} value={account.id}>
+                    {account.name}
+                  </option>
+                ))}
+              </DarkSelect>
+            </div>
+            <div className="min-w-[150px] flex-1">
+              <DarkSelect
+                label="Status"
+                onChange={(value) =>
+                  setStatusFilter(
+                    value as (typeof statusFilters)[number]["value"],
+                  )
+                }
+                value={statusFilter}
+              >
+                {statusFilters.map((filter) => (
+                  <option key={filter.value} value={filter.value}>
+                    {filter.label}
+                  </option>
+                ))}
+              </DarkSelect>
+            </div>
           </div>
 
           {visibleTransactions.length === 0 ? (
@@ -452,7 +474,9 @@ export function LedgerPanel() {
               {visibleTransactions.map((transaction) => (
                 <LedgerRow
                   key={transaction.id}
-                  onReverse={() => void handleReverse(transaction.id)}
+                  onReverse={() =>
+                    void handleReverse(transaction.id, transaction.description)
+                  }
                   onSelect={() => setSelectedTransactionId(transaction.id)}
                   reversing={reversingId === transaction.id}
                   selected={selectedTransaction?.id === transaction.id}
@@ -463,7 +487,7 @@ export function LedgerPanel() {
           )}
         </div>
 
-        <aside className="grid content-start gap-5">
+        <aside className="grid min-w-0 content-start gap-5">
           {composerOpen ? (
             <ComposerPanel
               accounts={accounts}
@@ -487,7 +511,10 @@ export function LedgerPanel() {
             <TransactionDetail
               onReverse={() =>
                 selectedTransaction
-                  ? void handleReverse(selectedTransaction.id)
+                  ? void handleReverse(
+                      selectedTransaction.id,
+                      selectedTransaction.description,
+                    )
                   : undefined
               }
               reversing={reversingId === selectedTransaction?.id}
@@ -521,6 +548,7 @@ function LedgerRow({
   selected: boolean;
   transaction: LedgerTransaction;
 }) {
+  const { formatDate } = useSettings();
   const debitEntry = transaction.entries.find(
     (entry) => entry.side === "DEBIT",
   );
@@ -543,7 +571,8 @@ function LedgerRow({
           {transaction.description}
         </span>
         <span className="mt-1 block truncate text-xs font-medium text-[#9eb1a5]">
-          {transaction.transaction_date} · {transaction.transaction_type} ·{" "}
+          {formatDate(transaction.transaction_date)} ·{" "}
+          {transaction.transaction_type} ·{" "}
           {debitEntry?.account?.name ?? "Debit"} to{" "}
           {creditEntry?.account?.name ?? "Credit"}
         </span>
@@ -572,7 +601,7 @@ function LedgerRow({
         {transaction.status === "POSTED" ? (
           <button
             aria-label={`Reverse ${transaction.description}`}
-            className="grid h-9 w-9 place-items-center rounded-lg bg-[#24362e] text-[#fb7185] hover:bg-[#3a171f]"
+            className="grid h-10 w-10 place-items-center rounded-lg bg-[#24362e] text-[#fb7185] hover:bg-[#3a171f]"
             disabled={reversing}
             onClick={onReverse}
             type="button"
@@ -626,10 +655,10 @@ function ComposerPanel({
 }) {
   return (
     <form
-      className="grid content-start gap-4 rounded-lg border border-[#304039] bg-[#17231e] p-5 text-[#f7fbf5]"
+      className="grid min-w-0 content-start gap-4 rounded-lg border border-[#304039] bg-[#17231e] p-5 text-[#f7fbf5]"
       onSubmit={onSubmit}
     >
-      <div className="mb-1 flex items-start justify-between gap-4">
+      <div className="mb-1 flex min-w-0 items-start justify-between gap-4">
         <div>
           <p className="text-xs font-bold uppercase text-[#d9ff63]">
             New ledger entry
@@ -640,7 +669,7 @@ function ComposerPanel({
         </div>
         <button
           aria-label="Close composer"
-          className="grid h-9 w-9 place-items-center rounded-lg bg-[#24362e] text-[#9eb1a5] hover:bg-[#304039] hover:text-[#f7fbf5]"
+          className="grid h-10 w-10 place-items-center rounded-lg bg-[#24362e] text-[#9eb1a5] hover:bg-[#304039] hover:text-[#f7fbf5]"
           onClick={onClose}
           type="button"
         >
@@ -737,13 +766,14 @@ function TransactionDetail({
   reversing: boolean;
   transaction: LedgerTransaction | null;
 }) {
+  const { formatDate } = useSettings();
   if (!transaction) {
     return <EmptyState>Select a transaction to see details.</EmptyState>;
   }
 
   return (
-    <section className="rounded-lg border border-[#304039] bg-[#17231e] p-5 text-[#f7fbf5]">
-      <div className="mb-6 flex items-start justify-between gap-4">
+    <section className="min-w-0 rounded-lg border border-[#304039] bg-[#17231e] p-5 text-[#f7fbf5]">
+      <div className="mb-6 flex min-w-0 items-start justify-between gap-4">
         <div className="min-w-0">
           <p className="text-xs font-bold uppercase text-[#d9ff63]">
             Selected transaction
@@ -752,7 +782,8 @@ function TransactionDetail({
             {transaction.description}
           </h3>
           <p className="mt-1 text-sm font-medium text-[#9eb1a5]">
-            {transaction.transaction_date} · {transaction.transaction_type}
+            {formatDate(transaction.transaction_date)} ·{" "}
+            {transaction.transaction_type}
           </p>
         </div>
         <span
@@ -770,7 +801,7 @@ function TransactionDetail({
       <div className="grid gap-3">
         {transaction.entries.map((entry) => (
           <div
-            className="flex items-center justify-between gap-4 border-t border-[#304039] pt-3 first:border-t-0 first:pt-0"
+            className="flex min-w-0 items-center justify-between gap-4 border-t border-[#304039] pt-3 first:border-t-0 first:pt-0"
             key={entry.id}
           >
             <div className="flex min-w-0 items-center gap-3">
@@ -837,7 +868,7 @@ function AccountEntryPanel({
   selectedAccountId: string;
 }) {
   return (
-    <section className="rounded-lg border border-[#304039] bg-[#17231e] p-5 text-[#f7fbf5]">
+    <section className="min-w-0 rounded-lg border border-[#304039] bg-[#17231e] p-5 text-[#f7fbf5]">
       <div className="mb-5 grid gap-4">
         <div>
           <p className="text-xs font-bold uppercase text-[#d9ff63]">
@@ -863,7 +894,7 @@ function AccountEntryPanel({
         <div className="grid gap-1">
           {entries.entries.slice(-8).map((entry) => (
             <div
-              className="flex items-center justify-between gap-4 border-t border-[#304039] py-3 first:border-t-0 first:pt-0"
+              className="flex min-w-0 items-center justify-between gap-4 border-t border-[#304039] py-3 first:border-t-0 first:pt-0"
               key={entry.id}
             >
               <div>

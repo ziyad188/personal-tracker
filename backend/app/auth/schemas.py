@@ -88,7 +88,7 @@ class SettingsUpdate(BaseModel):
     base_currency: str | None = Field(default=None, min_length=3, max_length=3)
     timezone: str | None = Field(default=None, min_length=1, max_length=80)
     date_format: str | None = Field(default=None, min_length=1, max_length=32)
-    week_starts_on: str | None = Field(default=None, pattern="^(monday|sunday)₹")
+    week_starts_on: str | None = Field(default=None, pattern="^(monday|sunday)$")
 
     @field_validator("base_currency")
     @classmethod

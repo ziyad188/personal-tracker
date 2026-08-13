@@ -9,6 +9,7 @@ import {
   Mail,
   WalletCards,
 } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FormEvent, useEffect, useState } from "react";
 
@@ -107,7 +108,15 @@ export function LoginFormShell() {
               </label>
 
               <label className="grid gap-2 text-sm font-semibold text-[#e8f1e8]">
-                Password
+                <span className="flex items-center justify-between gap-3">
+                  Password
+                  <Link
+                    className="text-xs font-semibold text-[#9eb1a5] hover:text-[#d9ff63]"
+                    href="/forgot-password"
+                  >
+                    Forgot password?
+                  </Link>
+                </span>
                 <div className="relative">
                   <LockKeyhole className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#819287]" />
                   <Input
@@ -123,7 +132,7 @@ export function LoginFormShell() {
                     aria-label={
                       showPassword ? "Hide password" : "Show password"
                     }
-                    className="absolute right-2 top-1/2 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-lg text-[#9bad9f] hover:bg-[#24362e] hover:text-[#f8fff8]"
+                    className="absolute right-1 top-1/2 grid h-10 w-10 -translate-y-1/2 place-items-center rounded-lg text-[#9bad9f] hover:bg-[#24362e] hover:text-[#f8fff8]"
                     onClick={() => setShowPassword((current) => !current)}
                     type="button"
                   >

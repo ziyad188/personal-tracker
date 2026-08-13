@@ -64,8 +64,10 @@ export function AuthStatus() {
   }
 
   return (
-    <div className="flex flex-wrap items-center gap-2 rounded-lg border border-[#304039] bg-[#17231e] px-3 py-2">
-      <span className="text-sm font-medium text-[#e8f1e8]">{user.email}</span>
+    <div className="flex max-w-full flex-wrap items-center gap-2 rounded-lg border border-[#304039] bg-[#17231e] px-3 py-2">
+      <span className="min-w-0 max-w-[45vw] truncate text-sm font-medium text-[#e8f1e8] sm:max-w-[220px]">
+        {user.email}
+      </span>
       <Button
         className="h-8 bg-[#d9ff63] px-3 text-[#111b16] hover:bg-[#c9ef59]"
         onClick={handleLogout}

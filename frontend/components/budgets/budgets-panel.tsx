@@ -20,6 +20,11 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { PanelSkeleton } from "@/components/ui/skeleton";
+import { useConfirm } from "@/components/providers/confirm-provider";
+import { useSettings } from "@/components/providers/settings-provider";
+import { useToast } from "@/components/providers/toast-provider";
+import { getErrorMessage } from "@/lib/api/error";
 import {
   createBudget,
   getCurrentBudget,
@@ -46,6 +51,9 @@ type PanelMode = "overview" | "new-budget";
 type BudgetFilter = "ALL" | "ACTIVE" | "INACTIVE";
 
 export function BudgetsPanel() {
+  const confirm = useConfirm();
+  const toast = useToast();
+  const { formatDate } = useSettings();
   const [budgets, setBudgets] = useState<Budget[]>([]);
   const [currentBudget, setCurrentBudget] = useState<Budget | null>(null);
   const [safeToSpend, setSafeToSpend] = useState<SafeToSpend | null>(null);
@@ -213,18 +221,31 @@ export function BudgetsPanel() {
     const accessToken = getAccessToken();
     if (!accessToken || !selectedBudget) return;
 
+    const confirmed = await confirm({
+      title: `Deactivate "${selectedBudget.name}"?`,
+      description:
+        "This budget will stop tracking usage. You can create a new one anytime.",
+      confirmLabel: "Deactivate",
+      destructive: true,
+    });
+    if (!confirmed) return;
+
     setDeactivating(true);
     setError("");
     setStatus("");
+    let lastError: unknown = null;
     const response = await updateBudget(accessToken, selectedBudget.id, {
       is_active: false,
-    }).catch(() => null);
+    }).catch((err) => {
+      lastError = err;
+      return null;
+    });
 
     if (response?.data) {
-      setStatus("Budget deactivated.");
+      toast.success(`${selectedBudget.name} deactivated.`);
       await loadWorkspace();
     } else {
-      setError("Unable to deactivate budget.");
+      toast.error(getErrorMessage(lastError, "Unable to deactivate budget."));
     }
     setDeactivating(false);
   }
@@ -247,277 +268,272 @@ export function BudgetsPanel() {
 
   if (loading) {
     return (
-      <div className="grid min-h-80 place-items-center bg-[#101512] text-sm font-semibold text-[#9eb1a5]">
-        <div className="flex items-center gap-3">
-          <Loader2 className="h-5 w-5 animate-spin text-[#d6ff63]" />
-          Loading budgets...
-        </div>
+      <div className="p-4 sm:p-6">
+        <PanelSkeleton />
       </div>
     );
   }
 
   return (
-    <div className="min-h-[calc(100vh-5rem)] bg-[#101512] text-[#f7fbf5]">
-      <div className="mx-auto grid w-full max-w-7xl gap-5 px-4 py-4 sm:px-6 lg:px-8">
-        <section className="overflow-hidden rounded-lg border border-[#2b3a33] bg-[#17211c]">
-          <div className="grid gap-6 p-5 lg:grid-cols-[1.25fr_0.75fr] lg:p-7">
-            <div className="grid content-between gap-8">
-              <div>
-                <div className="mb-4 flex h-11 w-11 items-center justify-center rounded-lg bg-[#d6ff63] text-[#101512]">
-                  <PiggyBank className="h-5 w-5" />
-                </div>
-                <h1 className="max-w-3xl text-3xl font-bold tracking-normal text-[#f7fbf5] sm:text-4xl">
-                  Budgets
-                </h1>
-                <p className="mt-3 max-w-2xl text-sm leading-6 text-[#9eb1a5]">
-                  Plan spending, watch category usage, and keep emergency
-                  reserves separated from safe-to-spend money.
-                </p>
+    <div className="grid gap-5">
+      <section className="overflow-hidden rounded-lg border border-[#2b3a33] bg-[#17211c]">
+        <div className="grid gap-6 p-5 lg:grid-cols-[1.25fr_0.75fr] lg:p-7">
+          <div className="grid content-between gap-8">
+            <div>
+              <div className="mb-4 flex h-11 w-11 items-center justify-center rounded-lg bg-[#d6ff63] text-[#101512]">
+                <PiggyBank className="h-5 w-5" />
               </div>
-              <div className="grid gap-3 sm:grid-cols-3">
-                <Metric
-                  icon={Gauge}
-                  label="Used"
-                  value={`${currentBudget?.usage_percent ?? "0.00"}%`}
-                />
-                <Metric
-                  icon={PiggyBank}
-                  label="Remaining"
-                  value={formatMoney(
-                    currentBudget?.remaining_amount ?? "0.00",
-                    currentBudget?.currency,
-                  )}
-                />
-                <Metric
-                  icon={ShieldCheck}
-                  label="Safe"
-                  value={formatMoney(
-                    safeToSpend?.safe_to_spend ?? "0.00",
-                    safeToSpend?.currency,
-                  )}
-                />
-              </div>
+              <h1 className="max-w-3xl text-3xl font-bold tracking-normal text-[#f7fbf5] sm:text-4xl">
+                Budgets
+              </h1>
+              <p className="mt-3 max-w-2xl text-sm leading-6 text-[#9eb1a5]">
+                Plan spending, watch category usage, and keep emergency reserves
+                separated from safe-to-spend money.
+              </p>
             </div>
-            <div className="grid content-between gap-5 rounded-lg border border-[#304039] bg-[#101512]/70 p-4">
-              <div className="flex items-start justify-between gap-4">
-                <div>
-                  <p className="text-xs font-bold uppercase text-[#9eb1a5]">
-                    Planned volume
-                  </p>
-                  <p className="mt-2 text-3xl font-bold text-[#f7fbf5]">
-                    {formatMoney(String(totalPlanned))}
-                  </p>
-                </div>
-                <Badge className="bg-[#ff7a59] text-[#101512]">
-                  {activeBudgets.length} active
-                </Badge>
-              </div>
-              <UsageBar
-                value={totalPlanned ? (totalUsed / totalPlanned) * 100 : 0}
+            <div className="grid gap-3 sm:grid-cols-3">
+              <Metric
+                icon={Gauge}
+                label="Used"
+                value={`${currentBudget?.usage_percent ?? "0.00"}%`}
               />
-              <div className="grid grid-cols-2 gap-3 text-sm">
-                <HeroStat label="Used" value={formatMoney(String(totalUsed))} />
-                <HeroStat
-                  label="Reserve"
-                  value={formatMoney(
-                    safeToSpend?.reserved_emergency_amount ?? "0.00",
-                    safeToSpend?.currency,
-                  )}
-                />
-              </div>
+              <Metric
+                icon={PiggyBank}
+                label="Remaining"
+                value={formatMoney(
+                  currentBudget?.remaining_amount ?? "0.00",
+                  currentBudget?.currency,
+                )}
+              />
+              <Metric
+                icon={ShieldCheck}
+                label="Safe"
+                value={formatMoney(
+                  safeToSpend?.safe_to_spend ?? "0.00",
+                  safeToSpend?.currency,
+                )}
+              />
             </div>
           </div>
-        </section>
-
-        {error ? (
-          <Notice tone="error" onDismiss={() => setError("")}>
-            {error}
-          </Notice>
-        ) : null}
-        {status ? (
-          <Notice tone="success" onDismiss={() => setStatus("")}>
-            {status}
-          </Notice>
-        ) : null}
-
-        <section className="grid gap-5 lg:grid-cols-[21rem_minmax(0,1fr)]">
-          <div className="grid content-start gap-4">
-            <div className="flex items-center justify-between gap-3">
+          <div className="grid content-between gap-5 rounded-lg border border-[#304039] bg-[#101512]/70 p-4">
+            <div className="flex min-w-0 items-start justify-between gap-4">
               <div>
-                <h2 className="text-lg font-bold text-[#f7fbf5]">Plans</h2>
-                <p className="text-sm text-[#9eb1a5]">
-                  Search and select a budget period.
+                <p className="text-xs font-bold uppercase text-[#9eb1a5]">
+                  Planned volume
+                </p>
+                <p className="mt-2 text-3xl font-bold text-[#f7fbf5]">
+                  {formatMoney(String(totalPlanned))}
                 </p>
               </div>
-              <IconButton
-                label="New budget"
-                onClick={() => setPanelMode("new-budget")}
-              >
-                <Plus className="h-4 w-4" />
-              </IconButton>
+              <Badge className="bg-[#ff7a59] text-[#101512]">
+                {activeBudgets.length} active
+              </Badge>
             </div>
-
-            <div className="relative">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#9eb1a5]" />
-              <Input
-                className="h-11 border-[#304039] bg-[#17211c] pl-9 text-[#f7fbf5] placeholder:text-[#6d7f74]"
-                onChange={(event) => setQuery(event.target.value)}
-                placeholder="Search budget, period, currency"
-                value={query}
+            <UsageBar
+              value={totalPlanned ? (totalUsed / totalPlanned) * 100 : 0}
+            />
+            <div className="grid grid-cols-2 gap-3 text-sm">
+              <HeroStat label="Used" value={formatMoney(String(totalUsed))} />
+              <HeroStat
+                label="Reserve"
+                value={formatMoney(
+                  safeToSpend?.reserved_emergency_amount ?? "0.00",
+                  safeToSpend?.currency,
+                )}
               />
             </div>
+          </div>
+        </div>
+      </section>
 
-            <div className="grid grid-cols-3 gap-2">
-              {(["ALL", "ACTIVE", "INACTIVE"] as BudgetFilter[]).map((item) => (
-                <ModeButton
-                  icon={SlidersHorizontal}
-                  isActive={filter === item}
-                  key={item}
-                  label={item.toLowerCase()}
-                  onClick={() => setFilter(item)}
+      {error ? (
+        <Notice tone="error" onDismiss={() => setError("")}>
+          {error}
+        </Notice>
+      ) : null}
+      {status ? (
+        <Notice tone="success" onDismiss={() => setStatus("")}>
+          {status}
+        </Notice>
+      ) : null}
+
+      <section className="grid gap-5 lg:grid-cols-[21rem_minmax(0,1fr)]">
+        <div className="grid content-start gap-4">
+          <div className="flex min-w-0 items-center justify-between gap-3">
+            <div>
+              <h2 className="text-lg font-bold text-[#f7fbf5]">Plans</h2>
+              <p className="text-sm text-[#9eb1a5]">
+                Search and select a budget period.
+              </p>
+            </div>
+            <IconButton
+              label="New budget"
+              onClick={() => setPanelMode("new-budget")}
+            >
+              <Plus className="h-4 w-4" />
+            </IconButton>
+          </div>
+
+          <div className="relative">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#9eb1a5]" />
+            <Input
+              className="h-11 border-[#304039] bg-[#17211c] pl-9 text-[#f7fbf5] placeholder:text-[#6d7f74]"
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder="Search budget, period, currency"
+              value={query}
+            />
+          </div>
+
+          <div className="grid grid-cols-3 gap-1.5 sm:gap-2">
+            {(["ALL", "ACTIVE", "INACTIVE"] as BudgetFilter[]).map((item) => (
+              <ModeButton
+                icon={SlidersHorizontal}
+                isActive={filter === item}
+                key={item}
+                label={item.toLowerCase()}
+                onClick={() => setFilter(item)}
+              />
+            ))}
+          </div>
+
+          {filteredBudgets.length === 0 ? (
+            <EmptyState>
+              <PiggyBank className="mx-auto h-7 w-7 text-[#d6ff63]" />
+              <p className="mt-3 text-sm font-semibold text-[#f7fbf5]">
+                No budgets found.
+              </p>
+              <Button
+                className="mt-4 bg-[#d6ff63] text-[#101512]"
+                onClick={() => setPanelMode("new-budget")}
+                type="button"
+              >
+                <Plus className="h-4 w-4" />
+                New budget
+              </Button>
+            </EmptyState>
+          ) : (
+            <div className="grid gap-3">
+              {filteredBudgets.map((budget) => (
+                <BudgetRow
+                  budget={budget}
+                  isSelected={budget.id === selectedBudget?.id}
+                  key={budget.id}
+                  onClick={() => {
+                    setSelectedBudgetId(budget.id);
+                    setPanelMode("overview");
+                  }}
                 />
               ))}
             </div>
+          )}
+        </div>
 
-            {filteredBudgets.length === 0 ? (
-              <EmptyState>
-                <PiggyBank className="mx-auto h-7 w-7 text-[#d6ff63]" />
-                <p className="mt-3 text-sm font-semibold text-[#f7fbf5]">
-                  No budgets found.
-                </p>
-                <Button
-                  className="mt-4 bg-[#d6ff63] text-[#101512]"
-                  onClick={() => setPanelMode("new-budget")}
-                  type="button"
-                >
-                  <Plus className="h-4 w-4" />
-                  New budget
-                </Button>
-              </EmptyState>
-            ) : (
-              <div className="grid gap-3">
-                {filteredBudgets.map((budget) => (
-                  <BudgetRow
-                    budget={budget}
-                    isSelected={budget.id === selectedBudget?.id}
-                    key={budget.id}
-                    onClick={() => {
-                      setSelectedBudgetId(budget.id);
-                      setPanelMode("overview");
-                    }}
-                  />
-                ))}
-              </div>
-            )}
-          </div>
-
-          <div className="grid content-start gap-5">
-            {selectedBudget ? (
-              <div className="overflow-hidden rounded-lg border border-[#304039] bg-[#17211c]">
-                <div className="relative min-h-56 p-5">
-                  <div className="absolute inset-0 bg-[radial-gradient(circle_at_20%_20%,rgba(214,255,99,0.16),transparent_35%),radial-gradient(circle_at_90%_10%,rgba(255,122,89,0.18),transparent_32%)]" />
-                  <div className="relative grid min-h-48 content-between gap-8">
-                    <div className="flex items-start justify-between gap-4">
-                      <div>
-                        <p className="text-xs font-bold uppercase text-[#d6ff63]">
-                          {selectedBudget.period_type}
-                        </p>
-                        <h2 className="mt-2 text-2xl font-bold text-[#f7fbf5]">
-                          {selectedBudget.name}
-                        </h2>
-                        <p className="mt-1 text-sm text-[#9eb1a5]">
-                          {selectedBudget.start_date} to{" "}
-                          {selectedBudget.end_date}
-                        </p>
-                      </div>
-                      <Badge
-                        className={cn(
-                          "bg-[#253229] text-[#d6ff63]",
-                          !selectedBudget.is_active &&
-                            "bg-[#3a2a26] text-[#ffb19d]",
-                        )}
-                      >
-                        {selectedBudget.is_active ? "ACTIVE" : "INACTIVE"}
-                      </Badge>
+        <div className="grid content-start gap-5">
+          {selectedBudget ? (
+            <div className="overflow-hidden rounded-lg border border-[#304039] bg-[#17211c]">
+              <div className="relative min-h-56 p-5">
+                <div className="absolute inset-0 bg-[radial-gradient(circle_at_20%_20%,rgba(214,255,99,0.16),transparent_35%),radial-gradient(circle_at_90%_10%,rgba(255,122,89,0.18),transparent_32%)]" />
+                <div className="relative grid min-h-48 content-between gap-8">
+                  <div className="flex min-w-0 items-start justify-between gap-4">
+                    <div>
+                      <p className="text-xs font-bold uppercase text-[#d6ff63]">
+                        {selectedBudget.period_type}
+                      </p>
+                      <h2 className="mt-2 text-2xl font-bold text-[#f7fbf5]">
+                        {selectedBudget.name}
+                      </h2>
+                      <p className="mt-1 text-sm text-[#9eb1a5]">
+                        {formatDate(selectedBudget.start_date)} to{" "}
+                        {formatDate(selectedBudget.end_date)}
+                      </p>
                     </div>
-                    <div className="grid gap-4 sm:grid-cols-3">
-                      <CardFact
-                        label="Budget"
-                        value={formatMoney(
-                          selectedBudget.amount,
-                          selectedBudget.currency,
-                        )}
-                      />
-                      <CardFact
-                        label="Used"
-                        value={formatMoney(
-                          selectedBudget.net_usage_amount,
-                          selectedBudget.currency,
-                        )}
-                      />
-                      <CardFact
-                        label="Remaining"
-                        value={formatMoney(
-                          selectedBudget.remaining_amount,
-                          selectedBudget.currency,
-                        )}
-                      />
-                    </div>
-                    <UsageBar value={selectedUsagePercent} />
+                    <Badge
+                      className={cn(
+                        "bg-[#253229] text-[#d6ff63]",
+                        !selectedBudget.is_active &&
+                          "bg-[#3a2a26] text-[#ffb19d]",
+                      )}
+                    >
+                      {selectedBudget.is_active ? "ACTIVE" : "INACTIVE"}
+                    </Badge>
                   </div>
+                  <div className="grid gap-4 sm:grid-cols-3">
+                    <CardFact
+                      label="Budget"
+                      value={formatMoney(
+                        selectedBudget.amount,
+                        selectedBudget.currency,
+                      )}
+                    />
+                    <CardFact
+                      label="Used"
+                      value={formatMoney(
+                        selectedBudget.net_usage_amount,
+                        selectedBudget.currency,
+                      )}
+                    />
+                    <CardFact
+                      label="Remaining"
+                      value={formatMoney(
+                        selectedBudget.remaining_amount,
+                        selectedBudget.currency,
+                      )}
+                    />
+                  </div>
+                  <UsageBar value={selectedUsagePercent} />
                 </div>
               </div>
-            ) : panelMode === "new-budget" ? null : (
-              <EmptyState>
-                <PiggyBank className="mx-auto h-7 w-7 text-[#d6ff63]" />
-                <p className="mt-3 text-sm font-semibold text-[#f7fbf5]">
-                  Create a budget to start planning.
-                </p>
-                <Button
-                  className="mt-4 bg-[#d6ff63] text-[#101512]"
-                  onClick={() => setPanelMode("new-budget")}
-                  type="button"
-                >
-                  <Plus className="h-4 w-4" />
-                  New budget
-                </Button>
-              </EmptyState>
-            )}
+            </div>
+          ) : panelMode === "new-budget" ? null : (
+            <EmptyState>
+              <PiggyBank className="mx-auto h-7 w-7 text-[#d6ff63]" />
+              <p className="mt-3 text-sm font-semibold text-[#f7fbf5]">
+                Create a budget to start planning.
+              </p>
+              <Button
+                className="mt-4 bg-[#d6ff63] text-[#101512]"
+                onClick={() => setPanelMode("new-budget")}
+                type="button"
+              >
+                <Plus className="h-4 w-4" />
+                New budget
+              </Button>
+            </EmptyState>
+          )}
 
-            {selectedBudget || panelMode === "new-budget" ? (
-              <WorkspacePanel
-                amount={amount}
-                categories={categories}
-                categoryDrafts={categoryDrafts}
-                categoryDraftTotal={categoryDraftTotal}
-                currency={currency}
-                deactivating={deactivating}
-                endDate={endDate}
-                name={name}
-                panelMode={panelMode}
-                periodType={periodType}
-                reservedEmergencyAmount={reservedEmergencyAmount}
-                selectedBudget={selectedBudget}
-                setAmount={setAmount}
-                setCategoryDrafts={setCategoryDrafts}
-                setCurrency={setCurrency}
-                setEndDate={setEndDate}
-                setName={setName}
-                setPanelMode={setPanelMode}
-                setPeriodType={setPeriodType}
-                setReservedEmergencyAmount={setReservedEmergencyAmount}
-                setStartDate={setStartDate}
-                startDate={startDate}
-                submitting={submitting}
-                updateCategoryDraft={updateCategoryDraft}
-                onCreateBudget={handleCreateBudget}
-                onDeactivateBudget={handleDeactivateBudget}
-                onRemoveCategoryDraft={removeCategoryDraft}
-              />
-            ) : null}
-          </div>
-        </section>
-      </div>
+          {selectedBudget || panelMode === "new-budget" ? (
+            <WorkspacePanel
+              amount={amount}
+              categories={categories}
+              categoryDrafts={categoryDrafts}
+              categoryDraftTotal={categoryDraftTotal}
+              currency={currency}
+              deactivating={deactivating}
+              endDate={endDate}
+              name={name}
+              panelMode={panelMode}
+              periodType={periodType}
+              reservedEmergencyAmount={reservedEmergencyAmount}
+              selectedBudget={selectedBudget}
+              setAmount={setAmount}
+              setCategoryDrafts={setCategoryDrafts}
+              setCurrency={setCurrency}
+              setEndDate={setEndDate}
+              setName={setName}
+              setPanelMode={setPanelMode}
+              setPeriodType={setPeriodType}
+              setReservedEmergencyAmount={setReservedEmergencyAmount}
+              setStartDate={setStartDate}
+              startDate={startDate}
+              submitting={submitting}
+              updateCategoryDraft={updateCategoryDraft}
+              onCreateBudget={handleCreateBudget}
+              onDeactivateBudget={handleDeactivateBudget}
+              onRemoveCategoryDraft={removeCategoryDraft}
+            />
+          ) : null}
+        </div>
+      </section>
     </div>
   );
 }
@@ -551,6 +567,7 @@ function WorkspacePanel({
   onDeactivateBudget,
   onRemoveCategoryDraft,
 }: WorkspacePanelProps) {
+  const { formatDate } = useSettings();
   return (
     <div className="grid content-start gap-5 rounded-lg border border-[#304039] bg-[#17211c] p-5">
       <div className="flex flex-wrap items-start justify-between gap-4">
@@ -616,8 +633,12 @@ function WorkspacePanel({
           <div className="grid gap-5 xl:grid-cols-[0.7fr_1.3fr]">
             <div className="grid content-start gap-4 rounded-lg border border-[#304039] bg-[#101512] p-4">
               <DetailRow label="Period">{selectedBudget.period_type}</DetailRow>
-              <DetailRow label="Start">{selectedBudget.start_date}</DetailRow>
-              <DetailRow label="End">{selectedBudget.end_date}</DetailRow>
+              <DetailRow label="Start">
+                {formatDate(selectedBudget.start_date)}
+              </DetailRow>
+              <DetailRow label="End">
+                {formatDate(selectedBudget.end_date)}
+              </DetailRow>
               <DetailRow label="Alerts">
                 {selectedBudget.alerts.length || "None"}
               </DetailRow>
@@ -745,7 +766,7 @@ function WorkspacePanel({
           </div>
 
           <div className="grid gap-3 rounded-lg border border-[#304039] bg-[#101512] p-4">
-            <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
               <div>
                 <h3 className="text-base font-bold text-[#f7fbf5]">
                   Category limits
@@ -868,6 +889,7 @@ function BudgetRow({
   isSelected: boolean;
   onClick: () => void;
 }) {
+  const { formatDate } = useSettings();
   return (
     <button
       className={cn(
@@ -877,13 +899,13 @@ function BudgetRow({
       onClick={onClick}
       type="button"
     >
-      <div className="flex items-start justify-between gap-3">
+      <div className="flex min-w-0 items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="truncate text-base font-bold text-[#f7fbf5]">
             {budget.name}
           </p>
           <p className="mt-1 truncate text-sm text-[#9eb1a5]">
-            {budget.start_date} to {budget.end_date}
+            {formatDate(budget.start_date)} to {formatDate(budget.end_date)}
           </p>
         </div>
         <span
@@ -933,13 +955,13 @@ function CategoryUsageList({
           No category limits.
         </div>
       ) : (
-        <div className="grid gap-3">
+        <div className="grid min-w-0 grid-cols-1 gap-3">
           {categories.map((category) => (
             <div
-              className="grid gap-2 border-t border-[#304039] py-3 first:border-t-0 first:pt-0 last:pb-0"
+              className="grid min-w-0 grid-cols-1 gap-2 border-t border-[#304039] py-3 first:border-t-0 first:pt-0 last:pb-0"
               key={category.id}
             >
-              <div className="flex items-start justify-between gap-4">
+              <div className="flex min-w-0 items-start justify-between gap-4">
                 <div className="min-w-0">
                   <p className="truncate text-sm font-bold text-[#f7fbf5]">
                     {category.category?.name ?? "Category"}
@@ -1150,9 +1172,11 @@ function DetailRow({
   label: string;
 }) {
   return (
-    <div className="flex items-start justify-between gap-4 border-t border-[#304039] pt-3 first:border-t-0 first:pt-0">
-      <dt className="text-xs font-bold uppercase text-[#9eb1a5]">{label}</dt>
-      <dd className="text-right text-sm font-semibold text-[#f7fbf5]">
+    <div className="flex min-w-0 items-start justify-between gap-4 border-t border-[#304039] pt-3 first:border-t-0 first:pt-0">
+      <dt className="shrink-0 text-xs font-bold uppercase text-[#9eb1a5]">
+        {label}
+      </dt>
+      <dd className="min-w-0 break-words text-right text-sm font-semibold text-[#f7fbf5]">
         {children}
       </dd>
     </div>

@@ -21,6 +21,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { PanelSkeleton } from "@/components/ui/skeleton";
+import { useSettings } from "@/components/providers/settings-provider";
 import { listAccounts, type Account } from "@/lib/api/accounts";
 import {
   addSipInstallment,
@@ -324,9 +326,8 @@ export function InvestmentsPanel() {
 
   if (loading) {
     return (
-      <div className="flex min-h-60 items-center justify-center text-sm font-medium text-[#9eb1a5]">
-        <Loader2 className="mr-2 h-4 w-4 animate-spin text-[#d6ff63]" />
-        Loading investments...
+      <div className="p-4 sm:p-6">
+        <PanelSkeleton />
       </div>
     );
   }
@@ -364,7 +365,7 @@ export function InvestmentsPanel() {
         </div>
       </section>
 
-      <section className="grid gap-3 border-b border-[#304039] px-4 py-4 sm:px-6 lg:grid-cols-4">
+      <section className="grid gap-3 border-b border-[#304039] px-4 py-4 sm:grid-cols-2 sm:px-6 lg:grid-cols-4">
         <Metric
           icon={BriefcaseBusiness}
           label="Invested"
@@ -431,7 +432,7 @@ export function InvestmentsPanel() {
           </div>
 
           <section className="grid gap-2 border-t border-[#304039] pt-4">
-            <div className="flex items-center justify-between gap-3">
+            <div className="flex min-w-0 items-center justify-between gap-3">
               <h2 className="text-sm font-bold">SIP plans</h2>
               <Badge className="bg-[#253229] text-[#d6ff63]">
                 {sips.length}
@@ -615,7 +616,7 @@ function WorkspacePanel({
         </Button>
       </div>
 
-      <div className="grid gap-2 sm:grid-cols-4">
+      <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
         <ModeButton
           icon={LineChart}
           isActive={panelMode === "holding"}
@@ -1103,6 +1104,7 @@ function HoldingHero({
 }
 
 function HoldingDetails({ holding }: { holding: PortfolioHolding }) {
+  const { formatDate } = useSettings();
   return (
     <div className="grid gap-5">
       <div className="grid gap-4 md:grid-cols-2">
@@ -1126,7 +1128,9 @@ function HoldingDetails({ holding }: { holding: PortfolioHolding }) {
               : "Not valued"}
           </Detail>
           <Detail label="Valuation date">
-            {holding.latest_valuation?.valuation_date ?? "None"}
+            {holding.latest_valuation?.valuation_date
+              ? formatDate(holding.latest_valuation.valuation_date)
+              : "None"}
           </Detail>
           <Detail label="Price">
             {holding.latest_valuation?.price_per_unit
@@ -1166,7 +1170,7 @@ function HoldingRow({
       onClick={onClick}
       type="button"
     >
-      <div className="flex items-start justify-between gap-3">
+      <div className="flex min-w-0 items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="truncate text-sm font-bold">{holding.asset.name}</p>
           <p className="mt-1 truncate text-xs text-[#9eb1a5]">
@@ -1177,7 +1181,7 @@ function HoldingRow({
           {holding.asset.symbol ?? holding.asset.asset_type}
         </Badge>
       </div>
-      <div className="flex items-center justify-between gap-3 text-sm">
+      <div className="flex min-w-0 items-center justify-between gap-3 text-sm">
         <span className="font-bold">
           {formatMoney(holding.current_value, portfolioCurrency)}
         </span>
@@ -1190,17 +1194,18 @@ function HoldingRow({
 }
 
 function SipRow({ onClick, sip }: { onClick: () => void; sip: SipPlan }) {
+  const { formatDate } = useSettings();
   return (
     <button
       className="grid gap-2 rounded-lg border border-[#304039] bg-[#17211c] p-4 text-left transition hover:border-[#d6ff63]/60"
       onClick={onClick}
       type="button"
     >
-      <div className="flex items-start justify-between gap-3">
+      <div className="flex min-w-0 items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="truncate text-sm font-bold">{sip.name}</p>
           <p className="mt-1 text-xs text-[#9eb1a5]">
-            Next {sip.next_due_date} / {sip.frequency}
+            Next {formatDate(sip.next_due_date)} / {sip.frequency}
           </p>
         </div>
         <Badge className="bg-[#253229] text-[#d6ff63]">{sip.status}</Badge>
@@ -1372,9 +1377,9 @@ function Fact({ label, value }: { label: string; value: ReactNode }) {
 
 function Detail({ children, label }: { children: ReactNode; label: string }) {
   return (
-    <div className="flex items-center justify-between gap-3 text-sm">
-      <span className="text-[#9eb1a5]">{label}</span>
-      <span className="text-right font-semibold text-[#f7fbf5]">
+    <div className="flex min-w-0 items-center justify-between gap-3 text-sm">
+      <span className="shrink-0 text-[#9eb1a5]">{label}</span>
+      <span className="min-w-0 break-words text-right font-semibold text-[#f7fbf5]">
         {children}
       </span>
     </div>

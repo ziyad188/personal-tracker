@@ -21,8 +21,14 @@ import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { PanelSkeleton } from "@/components/ui/skeleton";
+import { useConfirm } from "@/components/providers/confirm-provider";
+import { useSettings } from "@/components/providers/settings-provider";
+import { useToast } from "@/components/providers/toast-provider";
+import { getErrorMessage } from "@/lib/api/error";
 import { listAccounts, type Account } from "@/lib/api/accounts";
 import { getAccessToken } from "@/lib/auth/token-store";
+import { useDebouncedValue } from "@/lib/hooks/use-debounced-value";
 import {
   createCategory,
   createExpense,
@@ -59,6 +65,8 @@ type PanelMode = "details" | "transaction" | "category" | "merchant";
 type TypeFilter = "ALL" | WorkflowTransactionType;
 
 export function TransactionsPanel() {
+  const confirm = useConfirm();
+  const toast = useToast();
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [merchants, setMerchants] = useState<Merchant[]>([]);
@@ -123,10 +131,12 @@ export function TransactionsPanel() {
     );
   }, [transactions]);
 
+  const debouncedQuery = useDebouncedValue(query, 400);
+
   useEffect(() => {
-    void loadWorkspace();
+    void loadWorkspace(debouncedQuery);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [typeFilter, categoryFilter]);
+  }, [typeFilter, categoryFilter, debouncedQuery]);
 
   async function loadWorkspace(searchOverride = query) {
     const accessToken = getAccessToken();
@@ -318,30 +328,43 @@ export function TransactionsPanel() {
     setSubmitting(false);
   }
 
-  async function handleReverse(transactionId: string) {
+  async function handleReverse(transactionId: string, description: string) {
     const accessToken = getAccessToken();
     if (!accessToken) return;
+
+    const confirmed = await confirm({
+      title: `Reverse "${description}"?`,
+      description:
+        "This posts an offsetting entry and cannot be undone. The original transaction stays in history as reversed.",
+      confirmLabel: "Reverse",
+      destructive: true,
+    });
+    if (!confirmed) return;
+
     setReversingId(transactionId);
     setError("");
+    let lastError: unknown = null;
     const response = await reverseMoneyTransaction(
       accessToken,
       transactionId,
-    ).catch(() => null);
+    ).catch((err) => {
+      lastError = err;
+      return null;
+    });
     if (response?.data) {
-      setStatus("Transaction reversed.");
+      toast.success("Transaction reversed.");
       setSelectedTransactionId(response.data.transaction.id);
       await loadWorkspace();
     } else {
-      setError("Unable to reverse transaction.");
+      toast.error(getErrorMessage(lastError, "Unable to reverse transaction."));
     }
     setReversingId(null);
   }
 
   if (loading) {
     return (
-      <div className="flex min-h-80 items-center justify-center text-sm font-medium text-[#a9baaf]">
-        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-        Loading transactions...
+      <div className="p-4 sm:p-6">
+        <PanelSkeleton />
       </div>
     );
   }
@@ -369,7 +392,7 @@ export function TransactionsPanel() {
         </Button>
       </section>
 
-      <section className="grid gap-3 border-b border-[#304039] px-4 py-4 sm:px-6 lg:grid-cols-4">
+      <section className="grid gap-3 border-b border-[#304039] px-4 py-4 sm:grid-cols-2 sm:px-6 lg:grid-cols-4">
         <MetricBlock
           icon={ReceiptText}
           label="Visible records"
@@ -405,8 +428,8 @@ export function TransactionsPanel() {
       ) : null}
 
       <section className="grid gap-5 p-4 sm:p-6 xl:grid-cols-[0.74fr_1.26fr]">
-        <div className="grid content-start gap-5 rounded-lg border border-[#304039] bg-[#17231e] p-5">
-          <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="grid min-w-0 content-start gap-5 rounded-lg border border-[#304039] bg-[#17231e] p-5">
+          <div className="flex min-w-0 flex-wrap items-center justify-between gap-4">
             <div>
               <h2 className="text-2xl font-semibold tracking-normal">
                 Transaction listing
@@ -425,9 +448,9 @@ export function TransactionsPanel() {
             </button>
           </div>
 
-          <div className="grid items-end gap-3 lg:grid-cols-[1fr_180px] xl:grid-cols-[1fr_180px_220px_auto]">
+          <div className="flex flex-wrap items-end gap-3">
             <form
-              className="grid gap-2 text-sm font-semibold text-[#e8f1e8]"
+              className="grid min-w-[200px] flex-1 gap-2 text-sm font-semibold text-[#e8f1e8]"
               onSubmit={(event) => {
                 event.preventDefault();
                 void loadWorkspace();
@@ -444,37 +467,34 @@ export function TransactionsPanel() {
                 />
               </div>
             </form>
-            <DarkSelect
-              label="Type filter"
-              onChange={(value) => setTypeFilter(value as TypeFilter)}
-              value={typeFilter}
-            >
-              <option value="ALL">All types</option>
-              {modes.map((item) => (
-                <option key={item.value} value={item.value}>
-                  {item.label}
-                </option>
-              ))}
-            </DarkSelect>
-            <DarkSelect
-              label="Category filter"
-              onChange={setCategoryFilter}
-              value={categoryFilter}
-            >
-              <option value="ALL">All categories</option>
-              {categories.map((category) => (
-                <option key={category.id} value={category.id}>
-                  {category.name}
-                </option>
-              ))}
-            </DarkSelect>
-            <button
-              className="h-11 rounded-lg bg-[#24362e] px-4 text-sm font-bold text-[#d9ff63] hover:bg-[#304039]"
-              onClick={() => void loadWorkspace()}
-              type="button"
-            >
-              Apply
-            </button>
+            <div className="min-w-[150px] flex-1">
+              <DarkSelect
+                label="Type filter"
+                onChange={(value) => setTypeFilter(value as TypeFilter)}
+                value={typeFilter}
+              >
+                <option value="ALL">All types</option>
+                {modes.map((item) => (
+                  <option key={item.value} value={item.value}>
+                    {item.label}
+                  </option>
+                ))}
+              </DarkSelect>
+            </div>
+            <div className="min-w-[180px] flex-1">
+              <DarkSelect
+                label="Category filter"
+                onChange={setCategoryFilter}
+                value={categoryFilter}
+              >
+                <option value="ALL">All categories</option>
+                {categories.map((category) => (
+                  <option key={category.id} value={category.id}>
+                    {category.name}
+                  </option>
+                ))}
+              </DarkSelect>
+            </div>
           </div>
 
           {transactions.length === 0 ? (
@@ -501,7 +521,12 @@ export function TransactionsPanel() {
                 <TransactionRow
                   item={item}
                   key={item.transaction.id}
-                  onReverse={() => void handleReverse(item.transaction.id)}
+                  onReverse={() =>
+                    void handleReverse(
+                      item.transaction.id,
+                      item.transaction.description,
+                    )
+                  }
                   onSelect={() => {
                     setSelectedTransactionId(item.transaction.id);
                     setPanelMode("details");
@@ -516,7 +541,7 @@ export function TransactionsPanel() {
           )}
         </div>
 
-        <aside className="grid content-start gap-5">
+        <aside className="grid min-w-0 content-start gap-5">
           {panelMode === "transaction" ? (
             <TransactionComposer
               accounts={accounts}
@@ -566,15 +591,18 @@ export function TransactionsPanel() {
               item={selectedTransaction}
               onReverse={() =>
                 selectedTransaction
-                  ? void handleReverse(selectedTransaction.transaction.id)
+                  ? void handleReverse(
+                      selectedTransaction.transaction.id,
+                      selectedTransaction.transaction.description,
+                    )
                   : undefined
               }
               reversing={reversingId === selectedTransaction?.transaction.id}
             />
           )}
 
-          <section className="rounded-lg border border-[#304039] bg-[#17231e] p-5 text-[#f7fbf5]">
-            <div className="mb-5 flex items-center justify-between gap-4">
+          <section className="min-w-0 rounded-lg border border-[#304039] bg-[#17231e] p-5 text-[#f7fbf5]">
+            <div className="mb-5 flex min-w-0 items-center justify-between gap-4">
               <div>
                 <p className="text-xs font-bold uppercase text-[#d9ff63]">
                   Workspace
@@ -622,6 +650,7 @@ function TransactionRow({
   reversing: boolean;
   selected: boolean;
 }) {
+  const { formatDate } = useSettings();
   const split = primarySplit(item);
   const mode = split?.split_type ?? "TRANSFER";
   const modeMeta =
@@ -653,7 +682,7 @@ function TransactionRow({
             {item.transaction.description}
           </span>
           <span className="mt-1 block truncate text-xs font-medium text-[#9eb1a5]">
-            {item.transaction.transaction_date}
+            {formatDate(item.transaction.transaction_date)}
             {` · ${modeMeta.label}`}
             {split?.category ? ` · ${split.category.name}` : ""}
             {split?.merchant ? ` · ${split.merchant.name}` : ""}
@@ -682,7 +711,7 @@ function TransactionRow({
         {item.transaction.status === "POSTED" ? (
           <button
             aria-label={`Reverse ${item.transaction.description}`}
-            className="grid h-9 w-9 place-items-center rounded-lg bg-[#24362e] text-[#fb7185] hover:bg-[#3a171f]"
+            className="grid h-10 w-10 place-items-center rounded-lg bg-[#24362e] text-[#fb7185] hover:bg-[#3a171f]"
             disabled={reversing}
             onClick={onReverse}
             type="button"
@@ -764,7 +793,7 @@ function TransactionComposer({
         </div>
         <button
           aria-label="Close transaction form"
-          className="grid h-9 w-9 place-items-center rounded-lg bg-[#24362e] text-[#9eb1a5] hover:bg-[#304039] hover:text-[#f7fbf5]"
+          className="grid h-10 w-10 place-items-center rounded-lg bg-[#24362e] text-[#9eb1a5] hover:bg-[#304039] hover:text-[#f7fbf5]"
           onClick={onClose}
           type="button"
         >
@@ -772,7 +801,7 @@ function TransactionComposer({
         </button>
       </div>
 
-      <div className="grid gap-2 sm:grid-cols-4">
+      <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
         {modes.map((item) => (
           <button
             className={cn(
@@ -909,6 +938,7 @@ function TransactionDetail({
   onReverse: () => void;
   reversing: boolean;
 }) {
+  const { formatDate } = useSettings();
   if (!item) {
     return <EmptyState>Select a transaction to see details.</EmptyState>;
   }
@@ -918,8 +948,8 @@ function TransactionDetail({
     split?.currency ?? item.transaction.entries[0]?.currency ?? "INR";
 
   return (
-    <section className="rounded-lg border border-[#304039] bg-[#17231e] p-5 text-[#f7fbf5]">
-      <div className="mb-6 flex items-start justify-between gap-4">
+    <section className="min-w-0 rounded-lg border border-[#304039] bg-[#17231e] p-5 text-[#f7fbf5]">
+      <div className="mb-6 flex min-w-0 items-start justify-between gap-4">
         <div className="min-w-0">
           <p className="text-xs font-bold uppercase text-[#d9ff63]">
             Selected transaction
@@ -928,7 +958,7 @@ function TransactionDetail({
             {item.transaction.description}
           </h3>
           <p className="mt-1 text-sm font-medium text-[#9eb1a5]">
-            {item.transaction.transaction_date}
+            {formatDate(item.transaction.transaction_date)}
             {split?.category ? ` · ${split.category.name}` : ""}
           </p>
         </div>
@@ -1083,7 +1113,7 @@ function PanelTitle({
       </div>
       <button
         aria-label="Close panel"
-        className="grid h-9 w-9 place-items-center rounded-lg bg-[#24362e] text-[#9eb1a5] hover:bg-[#304039] hover:text-[#f7fbf5]"
+        className="grid h-10 w-10 place-items-center rounded-lg bg-[#24362e] text-[#9eb1a5] hover:bg-[#304039] hover:text-[#f7fbf5]"
         onClick={onClose}
         type="button"
       >
@@ -1153,9 +1183,11 @@ function DarkLabel({ children }: { children: ReactNode }) {
 
 function Detail({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="flex items-start justify-between gap-4 border-t border-[#304039] pt-3 first:border-t-0 first:pt-0">
-      <dt className="text-xs font-bold uppercase text-[#9eb1a5]">{label}</dt>
-      <dd className="text-right text-sm font-semibold text-[#f7fbf5]">
+    <div className="flex min-w-0 items-start justify-between gap-4 border-t border-[#304039] pt-3 first:border-t-0 first:pt-0">
+      <dt className="shrink-0 text-xs font-bold uppercase text-[#9eb1a5]">
+        {label}
+      </dt>
+      <dd className="min-w-0 break-words text-right text-sm font-semibold text-[#f7fbf5]">
         {children}
       </dd>
     </div>

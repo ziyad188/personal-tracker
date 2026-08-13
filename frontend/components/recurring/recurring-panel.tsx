@@ -18,6 +18,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { PanelSkeleton } from "@/components/ui/skeleton";
+import { useSettings } from "@/components/providers/settings-provider";
 import { listAccounts, type Account } from "@/lib/api/accounts";
 import {
   createRecurringTransaction,
@@ -60,6 +62,7 @@ type PanelMode = "overview" | "new-recurring" | "new-subscription";
 type RecurringFilter = "ALL" | RecurringStatus | "MISSED";
 
 export function RecurringPanel() {
+  const { formatDate } = useSettings();
   const [recurring, setRecurring] = useState<RecurringTransaction[]>([]);
   const [subscriptions, setSubscriptions] = useState<Subscription[]>([]);
   const [accounts, setAccounts] = useState<Account[]>([]);
@@ -261,9 +264,8 @@ export function RecurringPanel() {
 
   if (loading) {
     return (
-      <div className="flex min-h-60 items-center justify-center text-sm font-medium text-[#9eb1a5]">
-        <Loader2 className="mr-2 h-4 w-4 animate-spin text-[#d6ff63]" />
-        Loading recurring transactions...
+      <div className="p-4 sm:p-6">
+        <PanelSkeleton />
       </div>
     );
   }
@@ -303,7 +305,7 @@ export function RecurringPanel() {
         </div>
       </section>
 
-      <section className="grid gap-3 border-b border-[#304039] px-4 py-4 sm:px-6 lg:grid-cols-4">
+      <section className="grid gap-3 border-b border-[#304039] px-4 py-4 sm:grid-cols-2 sm:px-6 lg:grid-cols-4">
         <Metric label="Active" value={activeCount} icon={CalendarClock} />
         <Metric label="Due soon" value={dueSoonCount} icon={Gauge} />
         <Metric label="Missed" value={missedCount} icon={SkipForward} />
@@ -361,7 +363,7 @@ export function RecurringPanel() {
           </div>
 
           <section className="grid gap-2 border-t border-[#304039] pt-4">
-            <div className="flex items-center justify-between gap-3">
+            <div className="flex min-w-0 items-center justify-between gap-3">
               <h2 className="text-sm font-bold">Subscriptions</h2>
               <Badge className="bg-[#253229] text-[#d6ff63]">
                 {subscriptions.length}
@@ -419,7 +421,11 @@ export function RecurringPanel() {
                     />
                     <Fact
                       label="Next due"
-                      value={selectedRecurring.next_due_date ?? "Not planned"}
+                      value={
+                        selectedRecurring.next_due_date
+                          ? formatDate(selectedRecurring.next_due_date)
+                          : "Not planned"
+                      }
                     />
                     <Fact
                       label="Frequency"
@@ -551,6 +557,7 @@ function WorkspacePanel({
   onResume,
   onSkip,
 }: WorkspacePanelProps) {
+  const { formatDate } = useSettings();
   return (
     <div className="grid content-start gap-5 rounded-lg border border-[#304039] bg-[#17211c] p-5">
       <div className="flex flex-wrap items-start justify-between gap-4">
@@ -620,9 +627,13 @@ function WorkspacePanel({
               </Detail>
             </div>
             <div className="grid gap-3 rounded-lg border border-[#304039] bg-[#101512] p-4">
-              <Detail label="Start">{selectedRecurring.start_date}</Detail>
+              <Detail label="Start">
+                {formatDate(selectedRecurring.start_date)}
+              </Detail>
               <Detail label="End">
-                {selectedRecurring.end_date ?? "Open"}
+                {selectedRecurring.end_date
+                  ? formatDate(selectedRecurring.end_date)
+                  : "Open"}
               </Detail>
               <Detail label="Occurrences">
                 {selectedRecurring.occurrences.length}
@@ -1013,6 +1024,7 @@ function RecurringRow({
   item: RecurringTransaction;
   onClick: () => void;
 }) {
+  const { formatDate } = useSettings();
   return (
     <button
       className={cn(
@@ -1024,17 +1036,19 @@ function RecurringRow({
       onClick={onClick}
       type="button"
     >
-      <div className="flex items-start justify-between gap-3">
+      <div className="flex min-w-0 items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="truncate text-sm font-bold">{item.name}</p>
           <p className="mt-1 truncate text-xs text-[#9eb1a5]">
-            {item.next_due_date ? `Next ${item.next_due_date}` : "No next date"}{" "}
+            {item.next_due_date
+              ? `Next ${formatDate(item.next_due_date)}`
+              : "No next date"}{" "}
             / {item.frequency}
           </p>
         </div>
         <StatusBadge isMissed={item.is_missed} status={item.status} />
       </div>
-      <div className="flex items-center justify-between gap-3 text-sm">
+      <div className="flex min-w-0 items-center justify-between gap-3 text-sm">
         <span className="text-[#9eb1a5]">{item.transaction_type}</span>
         <span className="font-bold">
           {formatMoney(item.amount, item.currency)}
@@ -1045,13 +1059,14 @@ function RecurringRow({
 }
 
 function SubscriptionRow({ item }: { item: Subscription }) {
+  const { formatDate } = useSettings();
   return (
     <div className="grid gap-2 rounded-lg border border-[#304039] bg-[#17211c] p-4">
-      <div className="flex items-start justify-between gap-3">
+      <div className="flex min-w-0 items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="truncate text-sm font-bold">{item.name}</p>
           <p className="mt-1 text-xs text-[#9eb1a5]">
-            Next {item.next_due_date} / {item.frequency}
+            Next {formatDate(item.next_due_date)} / {item.frequency}
           </p>
         </div>
         <Badge className="bg-[#253229] text-[#d6ff63]">{item.status}</Badge>
@@ -1093,9 +1108,9 @@ function Fact({ label, value }: { label: string; value: ReactNode }) {
 
 function Detail({ children, label }: { children: ReactNode; label: string }) {
   return (
-    <div className="flex items-center justify-between gap-3 text-sm">
-      <span className="text-[#9eb1a5]">{label}</span>
-      <span className="text-right font-semibold text-[#f7fbf5]">
+    <div className="flex min-w-0 items-center justify-between gap-3 text-sm">
+      <span className="shrink-0 text-[#9eb1a5]">{label}</span>
+      <span className="min-w-0 break-words text-right font-semibold text-[#f7fbf5]">
         {children}
       </span>
     </div>

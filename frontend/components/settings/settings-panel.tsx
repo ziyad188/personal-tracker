@@ -15,6 +15,7 @@ import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { PanelSkeleton } from "@/components/ui/skeleton";
 import { getSettings, updateSettings, type UserSettings } from "@/lib/api/auth";
 import { getAccessToken } from "@/lib/auth/token-store";
 import { cn } from "@/lib/utils";
@@ -85,9 +86,8 @@ export function SettingsPanel() {
 
   if (loading) {
     return (
-      <div className="flex min-h-60 items-center justify-center text-sm font-medium text-[#9eb1a5]">
-        <Loader2 className="mr-2 h-4 w-4 animate-spin text-[#d6ff63]" />
-        Loading settings...
+      <div className="p-4 sm:p-6">
+        <PanelSkeleton />
       </div>
     );
   }
@@ -120,7 +120,7 @@ export function SettingsPanel() {
         </Button>
       </section>
 
-      <section className="grid gap-3 border-b border-[#304039] px-4 py-4 sm:px-6 lg:grid-cols-4">
+      <section className="grid gap-3 border-b border-[#304039] px-4 py-4 sm:grid-cols-2 sm:px-6 lg:grid-cols-4">
         <Metric icon={IndianRupee} label="Currency" value={baseCurrency} />
         <Metric icon={Clock3} label="Timezone" value={timezone} />
         <Metric icon={CalendarDays} label="Date format" value={dateFormat} />

@@ -38,11 +38,14 @@ import {
   type DashboardSummary,
   type DashboardUpcomingItem,
 } from "@/lib/api/dashboard";
+import { PanelSkeleton } from "@/components/ui/skeleton";
+import { useSettings } from "@/components/providers/settings-provider";
 import type { LedgerTransaction } from "@/lib/api/ledger";
 import { getAccessToken } from "@/lib/auth/token-store";
 import { cn } from "@/lib/utils";
 
 export function DashboardPanel() {
+  const { formatDate } = useSettings();
   const [summary, setSummary] = useState<DashboardSummary | null>(null);
   const [netWorth, setNetWorth] = useState<DashboardNetWorth | null>(null);
   const [cashFlow, setCashFlow] = useState<DashboardCashFlow | null>(null);
@@ -108,9 +111,10 @@ export function DashboardPanel() {
         alerts,
         budgetStatus,
         currency,
+        formatDate,
         upcoming,
       }),
-    [alerts, budgetStatus, currency, upcoming],
+    [alerts, budgetStatus, currency, formatDate, upcoming],
   );
   const allocation = [
     {
@@ -138,9 +142,8 @@ export function DashboardPanel() {
 
   if (loading) {
     return (
-      <div className="flex min-h-80 items-center justify-center text-sm font-medium text-[#a9baaf]">
-        <Loader2 className="mr-2 h-4 w-4 animate-spin text-[#d9ff63]" />
-        Loading dashboard...
+      <div className="p-4 sm:p-6">
+        <PanelSkeleton />
       </div>
     );
   }
@@ -173,7 +176,7 @@ export function DashboardPanel() {
         </div>
       </section>
 
-      <section className="grid gap-3 border-b border-[#304039] px-4 py-4 sm:px-6 lg:grid-cols-4">
+      <section className="grid gap-3 border-b border-[#304039] px-4 py-4 sm:grid-cols-2 sm:px-6 lg:grid-cols-4">
         <MetricBlock
           icon={LineChart}
           label="Net worth"
@@ -330,7 +333,7 @@ export function DashboardPanel() {
               icon={CalendarClock}
               items={upcoming.slice(0, 6).map((item) => ({
                 id: `${item.source}-${item.title}-${item.due_date}`,
-                meta: `${item.due_date} / ${item.source} / ${item.status}`,
+                meta: `${formatDate(item.due_date)} / ${item.source} / ${item.status}`,
                 title: item.title,
                 tone: isDueSoon(item.due_date) ? "negative" : "positive",
                 value: formatMoney(item.amount, item.currency),
@@ -344,7 +347,7 @@ export function DashboardPanel() {
               items={recentTransactions
                 .slice(0, 7)
                 .map((transaction) =>
-                  recentTransactionItem(transaction, currency),
+                  recentTransactionItem(transaction, currency, formatDate),
                 )}
               title="Recent movement"
             />
@@ -419,7 +422,7 @@ function AttentionPanel({ items }: { items: AttentionItem[] }) {
               className="grid gap-2 rounded-lg border border-[#3a2a26] bg-[#101512] p-4"
               key={`${item.title}-${item.meta}`}
             >
-              <div className="flex items-start justify-between gap-3">
+              <div className="flex min-w-0 items-start justify-between gap-3">
                 <div className="min-w-0">
                   <p className="truncate text-sm font-bold">{item.title}</p>
                   <p className="mt-1 text-xs text-[#9eb1a5]">{item.meta}</p>
@@ -533,7 +536,7 @@ function CashFlowBars({
     <div className="grid gap-4">
       {rows.map((row) => (
         <div className="grid gap-2" key={row.label}>
-          <div className="flex items-center justify-between gap-3 text-xs font-bold uppercase text-[#9eb1a5]">
+          <div className="flex min-w-0 items-center justify-between gap-3 text-xs font-bold uppercase text-[#9eb1a5]">
             <span>{row.label}</span>
             <span>{formatMoney(String(row.value), currency)}</span>
           </div>
@@ -567,7 +570,7 @@ function BudgetMeter({ usage }: { usage: number }) {
           }}
         />
       </div>
-      <div className="flex items-center justify-between text-xs font-bold uppercase text-[#9eb1a5]">
+      <div className="flex min-w-0 items-center justify-between text-xs font-bold uppercase text-[#9eb1a5]">
         <span>0%</span>
         <span>50%</span>
         <span>100%</span>
@@ -670,7 +673,7 @@ function BalanceRow({
 }) {
   return (
     <div className="grid gap-2">
-      <div className="flex items-center justify-between gap-3 text-sm font-bold">
+      <div className="flex min-w-0 items-center justify-between gap-3 text-sm font-bold">
         <span>{label}</span>
         <span>{valueLabel}</span>
       </div>
@@ -761,16 +764,18 @@ function buildAttentionItems({
   alerts,
   budgetStatus,
   currency,
+  formatDate,
   upcoming,
 }: {
   alerts: DashboardAlert[];
   budgetStatus: DashboardBudgetStatus | null;
   currency: string;
+  formatDate: (value: string | null | undefined) => string;
   upcoming: DashboardUpcomingItem[];
 }): AttentionItem[] {
   const items: AttentionItem[] = alerts.map((alert) => ({
     meta: alert.due_date
-      ? `${alert.message} / ${alert.due_date}`
+      ? `${alert.message} / ${formatDate(alert.due_date)}`
       : alert.message,
     title: alert.title,
     tone: alert.severity === "INFO" ? "positive" : "negative",
@@ -800,7 +805,7 @@ function buildAttentionItems({
     .slice(0, 3)
     .forEach((item) => {
       items.push({
-        meta: `${item.due_date} / ${item.source}`,
+        meta: `${formatDate(item.due_date)} / ${item.source}`,
         title: item.title,
         tone: "negative",
         value: formatMoney(item.amount, item.currency || currency),
@@ -813,6 +818,7 @@ function buildAttentionItems({
 function recentTransactionItem(
   transaction: LedgerTransaction,
   fallbackCurrency: string,
+  formatDate: (value: string | null | undefined) => string,
 ): {
   id: string;
   meta: string;
@@ -825,7 +831,7 @@ function recentTransactionItem(
   const primary = debit ?? transaction.entries[0];
   return {
     id: transaction.id,
-    meta: `${transaction.transaction_date} / ${transaction.status} / ${
+    meta: `${formatDate(transaction.transaction_date)} / ${transaction.status} / ${
       debit?.account?.name ?? "Debit"
     } to ${credit?.account?.name ?? "Credit"}`,
     title: transaction.description,

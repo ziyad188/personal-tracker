@@ -23,6 +23,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { PanelSkeleton } from "@/components/ui/skeleton";
+import { useSettings } from "@/components/providers/settings-provider";
 import {
   downloadReportCsv,
   getAccountSpendingReport,
@@ -130,6 +132,7 @@ const reportOptions: Array<{
 ];
 
 export function ReportsPanel() {
+  const { formatDate } = useSettings();
   const [startDate, setStartDate] = useState(monthStart);
   const [endDate, setEndDate] = useState(today);
   const [selectedReport, setSelectedReport] = useState<ReportKey>("income");
@@ -165,6 +168,7 @@ export function ReportsPanel() {
         cashFlow,
         categorySpending,
         currency,
+        formatDate,
         incomeExpense,
         netWorth,
         receivables,
@@ -177,6 +181,7 @@ export function ReportsPanel() {
       cashFlow,
       categorySpending,
       currency,
+      formatDate,
       incomeExpense,
       netWorth,
       receivables,
@@ -261,9 +266,8 @@ export function ReportsPanel() {
 
   if (loading) {
     return (
-      <div className="flex min-h-60 items-center justify-center text-sm font-medium text-[#9eb1a5]">
-        <Loader2 className="mr-2 h-4 w-4 animate-spin text-[#d6ff63]" />
-        Loading reports...
+      <div className="p-4 sm:p-6">
+        <PanelSkeleton />
       </div>
     );
   }
@@ -311,7 +315,7 @@ export function ReportsPanel() {
         </form>
       </section>
 
-      <section className="grid gap-3 border-b border-[#304039] px-4 py-4 sm:px-6 lg:grid-cols-4">
+      <section className="grid gap-3 border-b border-[#304039] px-4 py-4 sm:grid-cols-2 sm:px-6 lg:grid-cols-4">
         <Metric
           icon={ArrowUpRight}
           label="Income"
@@ -449,7 +453,7 @@ function ReportSelector({
       onClick={onClick}
       type="button"
     >
-      <div className="flex items-start justify-between gap-3">
+      <div className="flex min-w-0 items-start justify-between gap-3">
         <div className="flex min-w-0 gap-3">
           <Icon className="mt-0.5 h-5 w-5 shrink-0 text-[#d6ff63]" />
           <div className="min-w-0">
@@ -502,7 +506,7 @@ function ReportDetail({
 function VisualRow({ row }: { row: ReportRow }) {
   return (
     <div className="grid gap-3 rounded-lg border border-[#304039] bg-[#101512] p-4">
-      <div className="flex items-start justify-between gap-3">
+      <div className="flex min-w-0 items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="truncate text-sm font-bold">{row.label}</p>
           <p className="mt-1 text-xs text-[#9eb1a5]">{row.meta}</p>
@@ -606,6 +610,7 @@ function buildRows({
   cashFlow,
   categorySpending,
   currency,
+  formatDate,
   incomeExpense,
   netWorth,
   receivables,
@@ -617,6 +622,7 @@ function buildRows({
   cashFlow: CashFlowReport | null;
   categorySpending: SpendingReport | null;
   currency: string;
+  formatDate: (value: string | null | undefined) => string;
   incomeExpense: IncomeExpenseReport | null;
   netWorth: NetWorthReport | null;
   receivables: ReceivableReport | null;
@@ -648,7 +654,7 @@ function buildRows({
     return [
       {
         label: "Opening balance",
-        meta: `As of ${cashFlow.start_date}`,
+        meta: `As of ${formatDate(cashFlow.start_date)}`,
         value: formatMoney(cashFlow.opening_balance, cashFlow.currency),
         percent: (Number(cashFlow.opening_balance) / max) * 100,
       },
@@ -661,7 +667,7 @@ function buildRows({
       },
       {
         label: "Ending balance",
-        meta: `As of ${cashFlow.end_date}`,
+        meta: `As of ${formatDate(cashFlow.end_date)}`,
         value: formatMoney(cashFlow.ending_balance, cashFlow.currency),
         percent: (Number(cashFlow.ending_balance) / max) * 100,
       },

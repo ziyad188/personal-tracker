@@ -21,6 +21,7 @@ from app.auth.security import (
     verify_password,
 )
 from app.core.config import settings
+from app.core.email import send_password_reset_email
 
 
 @dataclass(frozen=True)
@@ -161,9 +162,14 @@ class AuthService:
             )
 
     async def request_password_reset(self, email: str, context: RequestContext) -> str | None:
+        user_email: str | None = None
+        raw_token: str | None = None
+
         async with self.transaction():
             user = await self.repository.get_user_by_email(email)
             if not user or not user.is_active:
+                # Same code path regardless of whether the account exists, so the
+                # response can't be used to enumerate registered emails.
                 return None
 
             raw_token = generate_secret_token()
@@ -180,7 +186,17 @@ class AuthService:
                 ip_address=context.ip_address,
                 user_agent=context.user_agent,
             )
-            return raw_token if settings.debug else None
+            user_email = user.email
+
+        if user_email and raw_token:
+            reset_url = f"{settings.public_app_url}/reset-password?token={raw_token}"
+            email_sent = await send_password_reset_email(to_email=user_email, reset_url=reset_url)
+            # Dev convenience only: if SMTP isn't configured and we're in debug mode,
+            # hand the raw token back directly instead of silently dropping it.
+            if not email_sent and settings.debug:
+                return raw_token
+
+        return None
 
     async def reset_password(self, token: str, new_password: str, context: RequestContext) -> None:
         async with self.transaction():

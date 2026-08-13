@@ -22,6 +22,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { PanelSkeleton } from "@/components/ui/skeleton";
+import { useSettings } from "@/components/providers/settings-provider";
 import { listAccounts, type Account } from "@/lib/api/accounts";
 import {
   createCardPayment,
@@ -78,6 +80,7 @@ type CardAction = "PURCHASE" | "REFUND" | "PAYMENT";
 type PanelMode = "overview" | "new-card" | "activity" | "statement";
 
 export function CreditCardsPanel() {
+  const { formatDate } = useSettings();
   const [cards, setCards] = useState<CreditCard[]>([]);
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
@@ -526,304 +529,302 @@ export function CreditCardsPanel() {
 
   if (loading) {
     return (
-      <div className="grid min-h-80 place-items-center bg-[#101512] text-sm font-semibold text-[#9eb1a5]">
-        <div className="flex items-center gap-3">
-          <Loader2 className="h-5 w-5 animate-spin text-[#d6ff63]" />
-          Loading credit cards...
-        </div>
+      <div className="p-4 sm:p-6">
+        <PanelSkeleton />
       </div>
     );
   }
 
   return (
-    <div className="min-h-[calc(100vh-5rem)] bg-[#101512] text-[#f7fbf5]">
-      <div className="mx-auto grid w-full max-w-7xl gap-5 px-4 py-4 sm:px-6 lg:px-8">
-        <section className="overflow-hidden rounded-lg border border-[#2b3a33] bg-[#17211c]">
-          <div className="grid gap-6 p-5 lg:grid-cols-[1.25fr_0.75fr] lg:p-7">
-            <div className="grid content-between gap-8">
-              <div>
-                <div className="mb-4 flex h-11 w-11 items-center justify-center rounded-lg bg-[#d6ff63] text-[#101512]">
-                  <WalletCards className="h-5 w-5" />
-                </div>
-                <h1 className="max-w-3xl text-3xl font-bold tracking-normal text-[#f7fbf5] sm:text-4xl">
-                  Credit cards
-                </h1>
-                <p className="mt-3 max-w-2xl text-sm leading-6 text-[#9eb1a5]">
-                  Track limits, outstanding balances, statement cycles, and card
-                  payments from one focused workspace.
-                </p>
+    <div className="grid gap-5">
+      <section className="overflow-hidden rounded-lg border border-[#2b3a33] bg-[#17211c]">
+        <div className="grid gap-6 p-5 lg:grid-cols-[1.25fr_0.75fr] lg:p-7">
+          <div className="grid content-between gap-8">
+            <div>
+              <div className="mb-4 flex h-11 w-11 items-center justify-center rounded-lg bg-[#d6ff63] text-[#101512]">
+                <WalletCards className="h-5 w-5" />
               </div>
-              <div className="grid gap-3 sm:grid-cols-3">
-                <Metric
-                  icon={IndianRupee}
-                  label="Outstanding"
-                  value={formatMoney(
-                    summary?.current_outstanding ?? "0.00",
-                    summary?.currency,
-                  )}
-                />
-                <Metric
-                  icon={CreditCardIcon}
-                  label="Available"
-                  value={formatMoney(
-                    summary?.available_limit ?? "0.00",
-                    summary?.currency,
-                  )}
-                />
-                <Metric
-                  icon={Sparkles}
-                  label="Utilization"
-                  value={`${summary?.utilization_percent ?? "0.00"}%`}
-                />
-              </div>
+              <h1 className="max-w-3xl text-3xl font-bold tracking-normal text-[#f7fbf5] sm:text-4xl">
+                Credit cards
+              </h1>
+              <p className="mt-3 max-w-2xl text-sm leading-6 text-[#9eb1a5]">
+                Track limits, outstanding balances, statement cycles, and card
+                payments from one focused workspace.
+              </p>
             </div>
-            <div className="grid content-between gap-5 rounded-lg border border-[#304039] bg-[#101512]/70 p-4">
-              <div className="flex items-start justify-between gap-4">
-                <div>
-                  <p className="text-xs font-bold uppercase text-[#9eb1a5]">
-                    Portfolio limit
-                  </p>
-                  <p className="mt-2 text-3xl font-bold text-[#f7fbf5]">
-                    {formatMoney(String(cardTotals.limit), "INR")}
-                  </p>
-                </div>
-                <Badge className="bg-[#ff7a59] text-[#101512]">
-                  {cardTotals.active} active
-                </Badge>
-              </div>
-              <UtilizationBar value={utilization} />
-              <div className="grid grid-cols-2 gap-3 text-sm">
-                <HeroStat
-                  label="Cards"
-                  value={String(cards.length).padStart(2, "0")}
-                />
-                <HeroStat
-                  label="Next due"
-                  value={nextStatement?.due_date ?? "No cycle"}
-                />
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {error ? (
-          <Notice tone="error" onDismiss={() => setError("")}>
-            {error}
-          </Notice>
-        ) : null}
-        {status ? (
-          <Notice tone="success" onDismiss={() => setStatus("")}>
-            {status}
-          </Notice>
-        ) : null}
-
-        <section className="grid gap-5 lg:grid-cols-[21rem_minmax(0,1fr)]">
-          <div className="grid content-start gap-4">
-            <div className="flex items-center justify-between gap-3">
-              <div>
-                <h2 className="text-lg font-bold text-[#f7fbf5]">Cards</h2>
-                <p className="text-sm text-[#9eb1a5]">
-                  Search, select, and manage one card at a time.
-                </p>
-              </div>
-              <IconButton
-                label="Add card"
-                onClick={() => setPanelMode("new-card")}
-              >
-                <Plus className="h-4 w-4" />
-              </IconButton>
-            </div>
-
-            <div className="relative">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#9eb1a5]" />
-              <Input
-                className="h-11 border-[#304039] bg-[#17211c] pl-9 text-[#f7fbf5] placeholder:text-[#6d7f74]"
-                onChange={(event) => setQuery(event.target.value)}
-                placeholder="Search card, bank, network"
-                value={query}
+            <div className="grid gap-3 sm:grid-cols-3">
+              <Metric
+                icon={IndianRupee}
+                label="Outstanding"
+                value={formatMoney(
+                  summary?.current_outstanding ?? "0.00",
+                  summary?.currency,
+                )}
+              />
+              <Metric
+                icon={CreditCardIcon}
+                label="Available"
+                value={formatMoney(
+                  summary?.available_limit ?? "0.00",
+                  summary?.currency,
+                )}
+              />
+              <Metric
+                icon={Sparkles}
+                label="Utilization"
+                value={`${summary?.utilization_percent ?? "0.00"}%`}
               />
             </div>
-
-            {filteredCards.length === 0 ? (
-              <EmptyState>
-                <CreditCardIcon className="mx-auto h-7 w-7 text-[#d6ff63]" />
-                <p className="mt-3 text-sm font-semibold text-[#f7fbf5]">
-                  No credit cards found.
+          </div>
+          <div className="grid content-between gap-5 rounded-lg border border-[#304039] bg-[#101512]/70 p-4">
+            <div className="flex min-w-0 items-start justify-between gap-4">
+              <div>
+                <p className="text-xs font-bold uppercase text-[#9eb1a5]">
+                  Portfolio limit
                 </p>
-                <Button
-                  className="mt-4 bg-[#d6ff63] text-[#101512]"
-                  onClick={() => setPanelMode("new-card")}
-                  type="button"
-                >
-                  <Plus className="h-4 w-4" />
-                  Add card
-                </Button>
-              </EmptyState>
-            ) : (
-              <div className="grid gap-3">
-                {filteredCards.map((card) => (
-                  <CardRow
-                    card={card}
-                    isSelected={card.id === selectedCard?.id}
-                    key={card.id}
-                    onClick={() => {
-                      setSelectedCardId(card.id);
-                      setPanelMode("overview");
-                    }}
-                  />
-                ))}
+                <p className="mt-2 text-3xl font-bold text-[#f7fbf5]">
+                  {formatMoney(String(cardTotals.limit), "INR")}
+                </p>
               </div>
-            )}
+              <Badge className="bg-[#ff7a59] text-[#101512]">
+                {cardTotals.active} active
+              </Badge>
+            </div>
+            <UtilizationBar value={utilization} />
+            <div className="grid grid-cols-2 gap-3 text-sm">
+              <HeroStat
+                label="Cards"
+                value={String(cards.length).padStart(2, "0")}
+              />
+              <HeroStat
+                label="Next due"
+                value={
+                  nextStatement?.due_date
+                    ? formatDate(nextStatement.due_date)
+                    : "No cycle"
+                }
+              />
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {error ? (
+        <Notice tone="error" onDismiss={() => setError("")}>
+          {error}
+        </Notice>
+      ) : null}
+      {status ? (
+        <Notice tone="success" onDismiss={() => setStatus("")}>
+          {status}
+        </Notice>
+      ) : null}
+
+      <section className="grid gap-5 lg:grid-cols-[21rem_minmax(0,1fr)]">
+        <div className="grid content-start gap-4">
+          <div className="flex min-w-0 items-center justify-between gap-3">
+            <div>
+              <h2 className="text-lg font-bold text-[#f7fbf5]">Cards</h2>
+              <p className="text-sm text-[#9eb1a5]">
+                Search, select, and manage one card at a time.
+              </p>
+            </div>
+            <IconButton
+              label="Add card"
+              onClick={() => setPanelMode("new-card")}
+            >
+              <Plus className="h-4 w-4" />
+            </IconButton>
           </div>
 
-          <div className="grid content-start gap-5">
-            {selectedCard ? (
-              <>
-                <div className="overflow-hidden rounded-lg border border-[#304039] bg-[#17211c]">
-                  <div className="relative min-h-60 p-5">
-                    <div className="absolute inset-0 bg-[radial-gradient(circle_at_20%_20%,rgba(214,255,99,0.18),transparent_36%),radial-gradient(circle_at_90%_10%,rgba(255,122,89,0.18),transparent_32%)]" />
-                    <div className="relative grid min-h-52 content-between gap-8">
-                      <div className="flex items-start justify-between gap-4">
-                        <div>
-                          <p className="text-xs font-bold uppercase text-[#d6ff63]">
-                            {selectedCard.network}
-                          </p>
-                          <h2 className="mt-2 text-2xl font-bold text-[#f7fbf5]">
-                            {selectedCard.name}
-                          </h2>
-                          <p className="mt-1 text-sm text-[#9eb1a5]">
-                            {selectedCard.institution_name ?? "No institution"}
-                          </p>
-                        </div>
-                        <Badge
-                          className={cn(
-                            "bg-[#253229] text-[#d6ff63]",
-                            selectedCard.status !== "ACTIVE" &&
-                              "bg-[#3a2a26] text-[#ffb19d]",
-                          )}
-                        >
-                          {selectedCard.status}
-                        </Badge>
-                      </div>
-                      <div className="grid gap-4 sm:grid-cols-3">
-                        <CardFact
-                          label="Limit"
-                          value={formatMoney(
-                            summary?.credit_limit ?? selectedCard.credit_limit,
-                            summary?.currency ?? selectedCard.account?.currency,
-                          )}
-                        />
-                        <CardFact
-                          label="Outstanding"
-                          value={formatMoney(
-                            summary?.current_outstanding ?? "0.00",
-                            summary?.currency ?? selectedCard.account?.currency,
-                          )}
-                        />
-                        <CardFact
-                          label="Due day"
-                          value={`${selectedCard.due_day}`}
-                        />
-                      </div>
-                      <div className="flex items-end justify-between gap-4">
-                        <p className="font-mono text-lg font-semibold text-[#f7fbf5]">
-                          {selectedCard.card_number_mask ??
-                            "**** **** **** ----"}
+          <div className="relative">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#9eb1a5]" />
+            <Input
+              className="h-11 border-[#304039] bg-[#17211c] pl-9 text-[#f7fbf5] placeholder:text-[#6d7f74]"
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder="Search card, bank, network"
+              value={query}
+            />
+          </div>
+
+          {filteredCards.length === 0 ? (
+            <EmptyState>
+              <CreditCardIcon className="mx-auto h-7 w-7 text-[#d6ff63]" />
+              <p className="mt-3 text-sm font-semibold text-[#f7fbf5]">
+                No credit cards found.
+              </p>
+              <Button
+                className="mt-4 bg-[#d6ff63] text-[#101512]"
+                onClick={() => setPanelMode("new-card")}
+                type="button"
+              >
+                <Plus className="h-4 w-4" />
+                Add card
+              </Button>
+            </EmptyState>
+          ) : (
+            <div className="grid gap-3">
+              {filteredCards.map((card) => (
+                <CardRow
+                  card={card}
+                  isSelected={card.id === selectedCard?.id}
+                  key={card.id}
+                  onClick={() => {
+                    setSelectedCardId(card.id);
+                    setPanelMode("overview");
+                  }}
+                />
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div className="grid content-start gap-5">
+          {selectedCard ? (
+            <>
+              <div className="overflow-hidden rounded-lg border border-[#304039] bg-[#17211c]">
+                <div className="relative min-h-60 p-5">
+                  <div className="absolute inset-0 bg-[radial-gradient(circle_at_20%_20%,rgba(214,255,99,0.18),transparent_36%),radial-gradient(circle_at_90%_10%,rgba(255,122,89,0.18),transparent_32%)]" />
+                  <div className="relative grid min-h-52 content-between gap-8">
+                    <div className="flex min-w-0 items-start justify-between gap-4">
+                      <div>
+                        <p className="text-xs font-bold uppercase text-[#d6ff63]">
+                          {selectedCard.network}
                         </p>
-                        <p className="text-right text-xs font-bold uppercase text-[#9eb1a5]">
-                          Bill day {selectedCard.billing_day}
+                        <h2 className="mt-2 text-2xl font-bold text-[#f7fbf5]">
+                          {selectedCard.name}
+                        </h2>
+                        <p className="mt-1 text-sm text-[#9eb1a5]">
+                          {selectedCard.institution_name ?? "No institution"}
                         </p>
                       </div>
+                      <Badge
+                        className={cn(
+                          "bg-[#253229] text-[#d6ff63]",
+                          selectedCard.status !== "ACTIVE" &&
+                            "bg-[#3a2a26] text-[#ffb19d]",
+                        )}
+                      >
+                        {selectedCard.status}
+                      </Badge>
+                    </div>
+                    <div className="grid gap-4 sm:grid-cols-3">
+                      <CardFact
+                        label="Limit"
+                        value={formatMoney(
+                          summary?.credit_limit ?? selectedCard.credit_limit,
+                          summary?.currency ?? selectedCard.account?.currency,
+                        )}
+                      />
+                      <CardFact
+                        label="Outstanding"
+                        value={formatMoney(
+                          summary?.current_outstanding ?? "0.00",
+                          summary?.currency ?? selectedCard.account?.currency,
+                        )}
+                      />
+                      <CardFact
+                        label="Due day"
+                        value={`${selectedCard.due_day}`}
+                      />
+                    </div>
+                    <div className="flex items-end justify-between gap-4">
+                      <p className="font-mono text-lg font-semibold text-[#f7fbf5]">
+                        {selectedCard.card_number_mask ?? "**** **** **** ----"}
+                      </p>
+                      <p className="text-right text-xs font-bold uppercase text-[#9eb1a5]">
+                        Bill day {selectedCard.billing_day}
+                      </p>
                     </div>
                   </div>
                 </div>
-              </>
-            ) : null}
+              </div>
+            </>
+          ) : null}
 
-            {selectedCard || panelMode === "new-card" ? (
-              <ActionPanel
-                action={action}
-                amount={amount}
-                billingDay={billingDay}
-                cardNumber={cardNumber}
-                categoryId={categoryId}
-                creditLimit={creditLimit}
-                currency={currency}
-                defaultPaymentAccountId={defaultPaymentAccountId}
-                description={description}
-                dueDay={dueDay}
-                expenseCategories={expenseCategories}
-                institution={institution}
-                merchants={merchants}
-                merchantId={merchantId}
-                name={name}
-                network={network}
-                panelMode={panelMode}
-                paymentAccountId={paymentAccountId}
-                paymentAccounts={paymentAccounts}
-                selectedCard={selectedCard}
-                selectedStatementId={selectedStatementId}
-                setAction={setAction}
-                setAmount={setAmount}
-                setBillingDay={setBillingDay}
-                setCardNumber={setCardNumber}
-                setCategoryId={setCategoryId}
-                setCreditLimit={setCreditLimit}
-                setCurrency={setCurrency}
-                setDefaultPaymentAccountId={setDefaultPaymentAccountId}
-                setDescription={setDescription}
-                setDueDay={setDueDay}
-                setInstitution={setInstitution}
-                setMerchantId={setMerchantId}
-                setName={setName}
-                setNetwork={setNetwork}
-                setPanelMode={setPanelMode}
-                setPaymentAccountId={setPaymentAccountId}
-                setSelectedStatementId={setSelectedStatementId}
-                setStatementDueDate={setStatementDueDate}
-                setStatementEndDate={setStatementEndDate}
-                setStatementMinimumDue={setStatementMinimumDue}
-                setStatementPaymentAmount={setStatementPaymentAmount}
-                setStatementStartDate={setStatementStartDate}
-                setTransactionDate={setTransactionDate}
-                statementDetail={statementDetail}
-                statementDueDate={statementDueDate}
-                statementEndDate={statementEndDate}
-                statementMinimumDue={statementMinimumDue}
-                statementPaymentAmount={statementPaymentAmount}
-                statements={statements}
-                statementStartDate={statementStartDate}
-                submitting={submitting}
-                summary={summary}
-                transactionDate={transactionDate}
-                transactions={transactions}
-                activityTotals={activityTotals}
-                onCreateCard={handleCreateCard}
-                onCreateStatement={handleCreateStatement}
-                onGenerateStatement={handleGenerateStatement}
-                onPostActivity={handleCardAction}
-                onReconcileStatement={handleReconcileStatement}
-                onStatementPayment={handleStatementPayment}
-              />
-            ) : (
-              <EmptyState>
-                <CreditCardIcon className="mx-auto h-7 w-7 text-[#d6ff63]" />
-                <p className="mt-3 text-sm font-semibold text-[#f7fbf5]">
-                  Add a credit card to start tracking.
-                </p>
-                <Button
-                  className="mt-4 bg-[#d6ff63] text-[#101512]"
-                  onClick={() => setPanelMode("new-card")}
-                  type="button"
-                >
-                  <Plus className="h-4 w-4" />
-                  Add card
-                </Button>
-              </EmptyState>
-            )}
-          </div>
-        </section>
-      </div>
+          {selectedCard || panelMode === "new-card" ? (
+            <ActionPanel
+              action={action}
+              amount={amount}
+              billingDay={billingDay}
+              cardNumber={cardNumber}
+              categoryId={categoryId}
+              creditLimit={creditLimit}
+              currency={currency}
+              defaultPaymentAccountId={defaultPaymentAccountId}
+              description={description}
+              dueDay={dueDay}
+              expenseCategories={expenseCategories}
+              institution={institution}
+              merchants={merchants}
+              merchantId={merchantId}
+              name={name}
+              network={network}
+              panelMode={panelMode}
+              paymentAccountId={paymentAccountId}
+              paymentAccounts={paymentAccounts}
+              selectedCard={selectedCard}
+              selectedStatementId={selectedStatementId}
+              setAction={setAction}
+              setAmount={setAmount}
+              setBillingDay={setBillingDay}
+              setCardNumber={setCardNumber}
+              setCategoryId={setCategoryId}
+              setCreditLimit={setCreditLimit}
+              setCurrency={setCurrency}
+              setDefaultPaymentAccountId={setDefaultPaymentAccountId}
+              setDescription={setDescription}
+              setDueDay={setDueDay}
+              setInstitution={setInstitution}
+              setMerchantId={setMerchantId}
+              setName={setName}
+              setNetwork={setNetwork}
+              setPanelMode={setPanelMode}
+              setPaymentAccountId={setPaymentAccountId}
+              setSelectedStatementId={setSelectedStatementId}
+              setStatementDueDate={setStatementDueDate}
+              setStatementEndDate={setStatementEndDate}
+              setStatementMinimumDue={setStatementMinimumDue}
+              setStatementPaymentAmount={setStatementPaymentAmount}
+              setStatementStartDate={setStatementStartDate}
+              setTransactionDate={setTransactionDate}
+              statementDetail={statementDetail}
+              statementDueDate={statementDueDate}
+              statementEndDate={statementEndDate}
+              statementMinimumDue={statementMinimumDue}
+              statementPaymentAmount={statementPaymentAmount}
+              statements={statements}
+              statementStartDate={statementStartDate}
+              submitting={submitting}
+              summary={summary}
+              transactionDate={transactionDate}
+              transactions={transactions}
+              activityTotals={activityTotals}
+              onCreateCard={handleCreateCard}
+              onCreateStatement={handleCreateStatement}
+              onGenerateStatement={handleGenerateStatement}
+              onPostActivity={handleCardAction}
+              onReconcileStatement={handleReconcileStatement}
+              onStatementPayment={handleStatementPayment}
+            />
+          ) : (
+            <EmptyState>
+              <CreditCardIcon className="mx-auto h-7 w-7 text-[#d6ff63]" />
+              <p className="mt-3 text-sm font-semibold text-[#f7fbf5]">
+                Add a credit card to start tracking.
+              </p>
+              <Button
+                className="mt-4 bg-[#d6ff63] text-[#101512]"
+                onClick={() => setPanelMode("new-card")}
+                type="button"
+              >
+                <Plus className="h-4 w-4" />
+                Add card
+              </Button>
+            </EmptyState>
+          )}
+        </div>
+      </section>
     </div>
   );
 }
@@ -892,6 +893,7 @@ function ActionPanel({
   onReconcileStatement,
   onStatementPayment,
 }: ActionPanelProps) {
+  const { formatDate } = useSettings();
   return (
     <div className="grid content-start gap-5 rounded-lg border border-[#304039] bg-[#17211c] p-5">
       <div className="flex flex-wrap items-start justify-between gap-4">
@@ -913,7 +915,7 @@ function ActionPanel({
         </Button>
       </div>
 
-      <div className="grid gap-2 sm:grid-cols-4">
+      <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
         <ModeButton
           icon={Sparkles}
           isActive={panelMode === "overview"}
@@ -1053,7 +1055,7 @@ function ActionPanel({
 
       {panelMode === "activity" ? (
         <form className="grid gap-4 md:grid-cols-2" onSubmit={onPostActivity}>
-          <div className="grid grid-cols-3 gap-2">
+          <div className="grid grid-cols-3 gap-1.5 sm:gap-2">
             {actions.map((item) => (
               <ModeButton
                 icon={item.icon}
@@ -1213,8 +1215,8 @@ function ActionPanel({
               <option value="">No statement selected</option>
               {statements.map((statement) => (
                 <option key={statement.id} value={statement.id}>
-                  {statement.statement_start_date} to{" "}
-                  {statement.statement_end_date}
+                  {formatDate(statement.statement_start_date)} to{" "}
+                  {formatDate(statement.statement_end_date)}
                 </option>
               ))}
             </DarkSelect>
@@ -1319,7 +1321,11 @@ function ActionPanel({
                 />
                 <MiniMetric
                   label="Statement due"
-                  value={statementDetail?.statement.due_date ?? "No cycle"}
+                  value={
+                    statementDetail?.statement.due_date
+                      ? formatDate(statementDetail.statement.due_date)
+                      : "No cycle"
+                  }
                 />
                 <MiniMetric
                   label="Remaining due"
@@ -1459,7 +1465,7 @@ function CardRow({
       onClick={onClick}
       type="button"
     >
-      <div className="flex items-start justify-between gap-3">
+      <div className="flex min-w-0 items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="truncate text-base font-bold text-[#f7fbf5]">
             {card.name}
@@ -1494,6 +1500,7 @@ function ActivityList({
   currency?: string;
   transactions: MoneyTransaction[];
 }) {
+  const { formatDate } = useSettings();
   return (
     <div className="rounded-lg border border-[#304039] bg-[#17211c] p-4">
       <div className="mb-4 flex items-start justify-between gap-3">
@@ -1518,7 +1525,7 @@ function ActivityList({
           </p>
         </EmptyState>
       ) : (
-        <div className="grid gap-2">
+        <div className="grid min-w-0 grid-cols-1 gap-2">
           {transactions.map((item) => {
             const split = primarySplit(item);
             const entryAmount =
@@ -1529,16 +1536,16 @@ function ActivityList({
               currency;
             return (
               <div
-                className="grid gap-2 border-t border-[#304039] py-3 first:border-t-0 first:pt-0 last:pb-0"
+                className="grid min-w-0 grid-cols-1 gap-2 border-t border-[#304039] py-3 first:border-t-0 first:pt-0 last:pb-0"
                 key={item.transaction.id}
               >
-                <div className="flex items-start justify-between gap-4">
+                <div className="flex min-w-0 items-start justify-between gap-4">
                   <div className="min-w-0">
                     <p className="truncate text-sm font-bold text-[#f7fbf5]">
                       {item.transaction.description}
                     </p>
                     <p className="mt-1 truncate text-xs font-semibold text-[#9eb1a5]">
-                      {item.transaction.transaction_date}
+                      {formatDate(item.transaction.transaction_date)}
                       {split?.category ? ` · ${split.category.name}` : ""}
                       {split?.merchant ? ` · ${split.merchant.name}` : ""}
                     </p>
@@ -1744,9 +1751,11 @@ function DetailRow({
   label: string;
 }) {
   return (
-    <div className="flex items-start justify-between gap-4 border-t border-[#304039] pt-3 first:border-t-0 first:pt-0">
-      <dt className="text-xs font-bold uppercase text-[#9eb1a5]">{label}</dt>
-      <dd className="text-right text-sm font-semibold text-[#f7fbf5]">
+    <div className="flex min-w-0 items-start justify-between gap-4 border-t border-[#304039] pt-3 first:border-t-0 first:pt-0">
+      <dt className="shrink-0 text-xs font-bold uppercase text-[#9eb1a5]">
+        {label}
+      </dt>
+      <dd className="min-w-0 break-words text-right text-sm font-semibold text-[#f7fbf5]">
         {children}
       </dd>
     </div>

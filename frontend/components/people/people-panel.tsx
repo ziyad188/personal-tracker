@@ -23,6 +23,11 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { PanelSkeleton } from "@/components/ui/skeleton";
+import { useConfirm } from "@/components/providers/confirm-provider";
+import { useSettings } from "@/components/providers/settings-provider";
+import { useToast } from "@/components/providers/toast-provider";
+import { getErrorMessage } from "@/lib/api/error";
 import { listAccounts, type Account } from "@/lib/api/accounts";
 import {
   createBorrowing,
@@ -60,6 +65,8 @@ type PanelMode = "overview" | "contact" | "record" | "repayment";
 type RepaymentKind = "RECEIVABLE" | "BORROWING";
 
 export function PeoplePanel() {
+  const confirm = useConfirm();
+  const toast = useToast();
   const [contacts, setContacts] = useState<Contact[]>([]);
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [receivables, setReceivables] = useState<Receivable[]>([]);
@@ -414,9 +421,20 @@ export function PeoplePanel() {
       return;
     }
 
+    const confirmed = await confirm({
+      title: "Write off this receivable?",
+      description: writeOffAmount
+        ? `This marks ${writeOffAmount} as written off and cannot be undone.`
+        : "This marks the remaining balance as written off and cannot be undone.",
+      confirmLabel: "Write off",
+      destructive: true,
+    });
+    if (!confirmed) return;
+
     setSubmitting(true);
     setError("");
     setStatus("");
+    let lastError: unknown = null;
     const response = await writeOffReceivable(
       accessToken,
       selectedReceivableId,
@@ -424,14 +442,19 @@ export function PeoplePanel() {
         amount: writeOffAmount || null,
         written_off_on: repaymentDate,
       },
-    ).catch(() => null);
+    ).catch((err) => {
+      lastError = err;
+      return null;
+    });
 
     if (response?.data) {
-      setStatus("Receivable written off.");
+      toast.success("Receivable written off.");
       setWriteOffAmount("");
       await refreshAfterChange(response.data.contact_id);
     } else {
-      setError("Unable to write off receivable.");
+      toast.error(
+        getErrorMessage(lastError, "Unable to write off receivable."),
+      );
     }
     setSubmitting(false);
   }
@@ -440,329 +463,336 @@ export function PeoplePanel() {
     const accessToken = getAccessToken();
     if (!accessToken || !selectedContact) return;
 
+    const confirmed = await confirm({
+      title: `Deactivate "${selectedContact.name}"?`,
+      description:
+        "They'll be hidden from active contact lists. Existing records stay intact.",
+      confirmLabel: "Deactivate",
+      destructive: true,
+    });
+    if (!confirmed) return;
+
     setDeactivating(true);
     setError("");
     setStatus("");
+    let lastError: unknown = null;
     const response = await deactivateContact(
       accessToken,
       selectedContact.id,
-    ).catch(() => null);
+    ).catch((err) => {
+      lastError = err;
+      return null;
+    });
 
     if (response?.data) {
-      setStatus("Contact deactivated.");
+      toast.success(`${selectedContact.name} deactivated.`);
       await refreshAfterChange();
     } else {
-      setError("Unable to deactivate contact.");
+      toast.error(getErrorMessage(lastError, "Unable to deactivate contact."));
     }
     setDeactivating(false);
   }
 
   if (loading) {
     return (
-      <div className="grid min-h-80 place-items-center bg-[#101512] text-sm font-semibold text-[#9eb1a5]">
-        <div className="flex items-center gap-3">
-          <Loader2 className="h-5 w-5 animate-spin text-[#d6ff63]" />
-          Loading people ledger...
-        </div>
+      <div className="p-4 sm:p-6">
+        <PanelSkeleton />
       </div>
     );
   }
 
   return (
-    <div className="min-h-[calc(100vh-5rem)] bg-[#101512] text-[#f7fbf5]">
-      <div className="mx-auto grid w-full max-w-7xl gap-5 px-4 py-4 sm:px-6 lg:px-8">
-        <section className="overflow-hidden rounded-lg border border-[#2b3a33] bg-[#17211c]">
-          <div className="grid gap-6 p-5 lg:grid-cols-[1.25fr_0.75fr] lg:p-7">
-            <div className="grid content-between gap-8">
-              <div>
-                <div className="mb-4 flex h-11 w-11 items-center justify-center rounded-lg bg-[#d6ff63] text-[#101512]">
-                  <UsersRound className="h-5 w-5" />
-                </div>
-                <h1 className="max-w-3xl text-3xl font-bold tracking-normal text-[#f7fbf5] sm:text-4xl">
-                  People ledger
-                </h1>
-                <p className="mt-3 max-w-2xl text-sm leading-6 text-[#9eb1a5]">
-                  Track money you lent, money you borrowed, repayments, and
-                  overdue dues by contact.
-                </p>
+    <div className="grid min-w-0 gap-5">
+      <section className="min-w-0 overflow-hidden rounded-lg border border-[#2b3a33] bg-[#17211c]">
+        <div className="grid gap-6 p-5 lg:grid-cols-[1.25fr_0.75fr] lg:p-7">
+          <div className="grid min-w-0 content-between gap-8">
+            <div>
+              <div className="mb-4 flex h-11 w-11 items-center justify-center rounded-lg bg-[#d6ff63] text-[#101512]">
+                <UsersRound className="h-5 w-5" />
               </div>
-              <div className="grid gap-3 sm:grid-cols-3">
-                <Metric
-                  icon={HandCoins}
-                  label="Receivable"
-                  value={formatMoney(String(portfolioTotals.receivable))}
-                />
-                <Metric
-                  icon={ReceiptText}
-                  label="Borrowed"
-                  value={formatMoney(String(portfolioTotals.borrowed))}
-                />
-                <Metric
-                  icon={UserRound}
-                  label="Contacts"
-                  value={String(contacts.length).padStart(2, "0")}
-                />
-              </div>
+              <h1 className="max-w-3xl text-3xl font-bold tracking-normal text-[#f7fbf5] sm:text-4xl">
+                People ledger
+              </h1>
+              <p className="mt-3 max-w-2xl text-sm leading-6 text-[#9eb1a5]">
+                Track money you lent, money you borrowed, repayments, and
+                overdue dues by contact.
+              </p>
             </div>
-            <div className="grid content-between gap-5 rounded-lg border border-[#304039] bg-[#101512]/70 p-4">
-              <div className="flex items-start justify-between gap-4">
-                <div>
-                  <p className="text-xs font-bold uppercase text-[#9eb1a5]">
-                    Selected person net
-                  </p>
-                  <p
-                    className={cn(
-                      "mt-2 text-3xl font-bold",
-                      netPosition < 0 ? "text-[#ffb19d]" : "text-[#d6ff63]",
-                    )}
-                  >
-                    {formatMoney(
-                      ledger?.net_position ?? "0.00",
-                      ledger?.currency ?? undefined,
-                    )}
-                  </p>
-                </div>
-                <Badge className="bg-[#ff7a59] text-[#101512]">
-                  {portfolioTotals.overdue} overdue
-                </Badge>
-              </div>
-              <div className="grid grid-cols-2 gap-3 text-sm">
-                <HeroStat
-                  label="They owe"
-                  value={formatMoney(
-                    ledger?.total_receivable ?? "0.00",
-                    ledger?.currency ?? undefined,
-                  )}
-                />
-                <HeroStat
-                  label="You owe"
-                  value={formatMoney(
-                    ledger?.total_borrowed ?? "0.00",
-                    ledger?.currency ?? undefined,
-                  )}
-                />
-              </div>
-              <BalanceBar
-                borrowed={Number(ledger?.total_borrowed ?? 0)}
-                receivable={Number(ledger?.total_receivable ?? 0)}
+            <div className="grid gap-3 sm:grid-cols-3">
+              <Metric
+                icon={HandCoins}
+                label="Receivable"
+                value={formatMoney(String(portfolioTotals.receivable))}
+              />
+              <Metric
+                icon={ReceiptText}
+                label="Borrowed"
+                value={formatMoney(String(portfolioTotals.borrowed))}
+              />
+              <Metric
+                icon={UserRound}
+                label="Contacts"
+                value={String(contacts.length).padStart(2, "0")}
               />
             </div>
           </div>
-        </section>
-
-        {error ? (
-          <Notice tone="error" onDismiss={() => setError("")}>
-            {error}
-          </Notice>
-        ) : null}
-        {status ? (
-          <Notice tone="success" onDismiss={() => setStatus("")}>
-            {status}
-          </Notice>
-        ) : null}
-
-        <section className="grid gap-5 lg:grid-cols-[21rem_minmax(0,1fr)]">
-          <div className="grid content-start gap-4">
-            <div className="flex items-center justify-between gap-3">
+          <div className="grid min-w-0 content-between gap-5 rounded-lg border border-[#304039] bg-[#101512]/70 p-4">
+            <div className="flex min-w-0 items-start justify-between gap-4">
               <div>
-                <h2 className="text-lg font-bold text-[#f7fbf5]">People</h2>
-                <p className="text-sm text-[#9eb1a5]">
-                  Search and select a contact ledger.
+                <p className="text-xs font-bold uppercase text-[#9eb1a5]">
+                  Selected person net
+                </p>
+                <p
+                  className={cn(
+                    "mt-2 text-3xl font-bold",
+                    netPosition < 0 ? "text-[#ffb19d]" : "text-[#d6ff63]",
+                  )}
+                >
+                  {formatMoney(
+                    ledger?.net_position ?? "0.00",
+                    ledger?.currency ?? undefined,
+                  )}
                 </p>
               </div>
-              <IconButton
-                label="Add contact"
+              <Badge className="bg-[#ff7a59] text-[#101512]">
+                {portfolioTotals.overdue} overdue
+              </Badge>
+            </div>
+            <div className="grid grid-cols-2 gap-3 text-sm">
+              <HeroStat
+                label="They owe"
+                value={formatMoney(
+                  ledger?.total_receivable ?? "0.00",
+                  ledger?.currency ?? undefined,
+                )}
+              />
+              <HeroStat
+                label="You owe"
+                value={formatMoney(
+                  ledger?.total_borrowed ?? "0.00",
+                  ledger?.currency ?? undefined,
+                )}
+              />
+            </div>
+            <BalanceBar
+              borrowed={Number(ledger?.total_borrowed ?? 0)}
+              receivable={Number(ledger?.total_receivable ?? 0)}
+            />
+          </div>
+        </div>
+      </section>
+
+      {error ? (
+        <Notice tone="error" onDismiss={() => setError("")}>
+          {error}
+        </Notice>
+      ) : null}
+      {status ? (
+        <Notice tone="success" onDismiss={() => setStatus("")}>
+          {status}
+        </Notice>
+      ) : null}
+
+      <section className="grid min-w-0 gap-5 lg:grid-cols-[21rem_minmax(0,1fr)]">
+        <div className="grid min-w-0 content-start gap-4">
+          <div className="flex min-w-0 items-center justify-between gap-3">
+            <div>
+              <h2 className="text-lg font-bold text-[#f7fbf5]">People</h2>
+              <p className="text-sm text-[#9eb1a5]">
+                Search and select a contact ledger.
+              </p>
+            </div>
+            <IconButton
+              label="Add contact"
+              onClick={() => setPanelMode("contact")}
+            >
+              <Plus className="h-4 w-4" />
+            </IconButton>
+          </div>
+
+          <div className="relative">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#9eb1a5]" />
+            <Input
+              className="h-11 border-[#304039] bg-[#17211c] pl-9 text-[#f7fbf5] placeholder:text-[#6d7f74]"
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder="Search name, email, phone"
+              value={query}
+            />
+          </div>
+
+          {filteredContacts.length === 0 ? (
+            <EmptyState>
+              <UserRound className="mx-auto h-7 w-7 text-[#d6ff63]" />
+              <p className="mt-3 text-sm font-semibold text-[#f7fbf5]">
+                No people found.
+              </p>
+              <Button
+                className="mt-4 bg-[#d6ff63] text-[#101512]"
                 onClick={() => setPanelMode("contact")}
+                type="button"
               >
                 <Plus className="h-4 w-4" />
-              </IconButton>
+                Add contact
+              </Button>
+            </EmptyState>
+          ) : (
+            <div className="grid gap-3">
+              {filteredContacts.map((contact) => (
+                <ContactRow
+                  contact={contact}
+                  isSelected={contact.id === selectedContact?.id}
+                  key={contact.id}
+                  ledger={contact.id === ledger?.contact.id ? ledger : null}
+                  onClick={() => {
+                    setSelectedContactId(contact.id);
+                    setPanelMode("overview");
+                  }}
+                />
+              ))}
             </div>
+          )}
+        </div>
 
-            <div className="relative">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#9eb1a5]" />
-              <Input
-                className="h-11 border-[#304039] bg-[#17211c] pl-9 text-[#f7fbf5] placeholder:text-[#6d7f74]"
-                onChange={(event) => setQuery(event.target.value)}
-                placeholder="Search name, email, phone"
-                value={query}
-              />
-            </div>
-
-            {filteredContacts.length === 0 ? (
-              <EmptyState>
-                <UserRound className="mx-auto h-7 w-7 text-[#d6ff63]" />
-                <p className="mt-3 text-sm font-semibold text-[#f7fbf5]">
-                  No people found.
-                </p>
-                <Button
-                  className="mt-4 bg-[#d6ff63] text-[#101512]"
-                  onClick={() => setPanelMode("contact")}
-                  type="button"
-                >
-                  <Plus className="h-4 w-4" />
-                  Add contact
-                </Button>
-              </EmptyState>
-            ) : (
-              <div className="grid gap-3">
-                {filteredContacts.map((contact) => (
-                  <ContactRow
-                    contact={contact}
-                    isSelected={contact.id === selectedContact?.id}
-                    key={contact.id}
-                    ledger={contact.id === ledger?.contact.id ? ledger : null}
-                    onClick={() => {
-                      setSelectedContactId(contact.id);
-                      setPanelMode("overview");
-                    }}
-                  />
-                ))}
-              </div>
-            )}
-          </div>
-
-          <div className="grid content-start gap-5">
-            {selectedContact ? (
-              <>
-                <div className="overflow-hidden rounded-lg border border-[#304039] bg-[#17211c]">
-                  <div className="relative min-h-56 p-5">
-                    <div className="absolute inset-0 bg-[radial-gradient(circle_at_20%_20%,rgba(214,255,99,0.16),transparent_35%),radial-gradient(circle_at_90%_10%,rgba(255,122,89,0.18),transparent_32%)]" />
-                    <div className="relative grid min-h-48 content-between gap-8">
-                      <div className="flex items-start justify-between gap-4">
-                        <div>
-                          <p className="text-xs font-bold uppercase text-[#d6ff63]">
-                            {selectedContact.status}
-                          </p>
-                          <h2 className="mt-2 text-2xl font-bold text-[#f7fbf5]">
-                            {selectedContact.name}
-                          </h2>
-                          <p className="mt-1 text-sm text-[#9eb1a5]">
-                            {selectedContact.email ??
-                              selectedContact.phone ??
-                              "No contact detail"}
-                          </p>
-                        </div>
-                        <Badge className="bg-[#253229] text-[#d6ff63]">
-                          {selectedReceivables.length +
-                            selectedBorrowings.length}{" "}
-                          records
-                        </Badge>
+        <div className="grid min-w-0 content-start gap-5">
+          {selectedContact ? (
+            <>
+              <div className="overflow-hidden rounded-lg border border-[#304039] bg-[#17211c]">
+                <div className="relative min-h-56 p-5">
+                  <div className="absolute inset-0 bg-[radial-gradient(circle_at_20%_20%,rgba(214,255,99,0.16),transparent_35%),radial-gradient(circle_at_90%_10%,rgba(255,122,89,0.18),transparent_32%)]" />
+                  <div className="relative grid min-h-48 content-between gap-8">
+                    <div className="flex min-w-0 items-start justify-between gap-4">
+                      <div className="min-w-0">
+                        <p className="text-xs font-bold uppercase text-[#d6ff63]">
+                          {selectedContact.status}
+                        </p>
+                        <h2 className="mt-2 break-words text-2xl font-bold text-[#f7fbf5]">
+                          {selectedContact.name}
+                        </h2>
+                        <p className="mt-1 truncate text-sm text-[#9eb1a5]">
+                          {selectedContact.email ??
+                            selectedContact.phone ??
+                            "No contact detail"}
+                        </p>
                       </div>
-                      <div className="grid gap-4 sm:grid-cols-3">
-                        <CardFact
-                          label="They owe"
-                          value={formatMoney(
-                            ledger?.total_receivable ?? "0.00",
-                            ledger?.currency ?? undefined,
-                          )}
-                        />
-                        <CardFact
-                          label="You owe"
-                          value={formatMoney(
-                            ledger?.total_borrowed ?? "0.00",
-                            ledger?.currency ?? undefined,
-                          )}
-                        />
-                        <CardFact
-                          label="Net"
-                          value={formatMoney(
-                            ledger?.net_position ?? "0.00",
-                            ledger?.currency ?? undefined,
-                          )}
-                        />
-                      </div>
-                      <div className="flex flex-wrap gap-2">
-                        <Button
-                          className="bg-[#d6ff63] text-[#101512]"
-                          onClick={() => setPanelMode("record")}
-                          type="button"
-                        >
-                          <Send className="h-4 w-4" />
-                          Add record
-                        </Button>
-                        <Button
-                          className="bg-[#253229] text-[#d6ff63]"
-                          onClick={() => setPanelMode("repayment")}
-                          type="button"
-                        >
-                          <ReceiptText className="h-4 w-4" />
-                          Settle
-                        </Button>
-                      </div>
+                      <Badge className="bg-[#253229] text-[#d6ff63]">
+                        {selectedReceivables.length + selectedBorrowings.length}{" "}
+                        records
+                      </Badge>
+                    </div>
+                    <div className="grid gap-4 sm:grid-cols-3">
+                      <CardFact
+                        label="They owe"
+                        value={formatMoney(
+                          ledger?.total_receivable ?? "0.00",
+                          ledger?.currency ?? undefined,
+                        )}
+                      />
+                      <CardFact
+                        label="You owe"
+                        value={formatMoney(
+                          ledger?.total_borrowed ?? "0.00",
+                          ledger?.currency ?? undefined,
+                        )}
+                      />
+                      <CardFact
+                        label="Net"
+                        value={formatMoney(
+                          ledger?.net_position ?? "0.00",
+                          ledger?.currency ?? undefined,
+                        )}
+                      />
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      <Button
+                        className="bg-[#d6ff63] text-[#101512]"
+                        onClick={() => setPanelMode("record")}
+                        type="button"
+                      >
+                        <Send className="h-4 w-4" />
+                        Add record
+                      </Button>
+                      <Button
+                        className="bg-[#253229] text-[#d6ff63]"
+                        onClick={() => setPanelMode("repayment")}
+                        type="button"
+                      >
+                        <ReceiptText className="h-4 w-4" />
+                        Settle
+                      </Button>
                     </div>
                   </div>
                 </div>
-              </>
-            ) : null}
+              </div>
+            </>
+          ) : null}
 
-            {selectedContact || panelMode === "contact" ? (
-              <ActionPanel
-                accountId={accountId}
-                activityDate={activityDate}
-                amount={amount}
-                contactEmail={contactEmail}
-                contactName={contactName}
-                contactPhone={contactPhone}
-                deactivating={deactivating}
-                description={description}
-                dueDate={dueDate}
-                ledger={ledger}
-                mode={mode}
-                moneyAccounts={moneyAccounts}
-                openBorrowings={selectedOpenBorrowings}
-                openReceivables={selectedOpenReceivables}
-                panelMode={panelMode}
-                repaymentAmount={repaymentAmount}
-                repaymentDate={repaymentDate}
-                repaymentKind={repaymentKind}
-                selectedBorrowingId={selectedBorrowingId}
-                selectedBorrowings={selectedBorrowings}
-                selectedContact={selectedContact}
-                selectedReceivableId={selectedReceivableId}
-                selectedReceivables={selectedReceivables}
-                setActivityDate={setActivityDate}
-                setAmount={setAmount}
-                setContactEmail={setContactEmail}
-                setContactName={setContactName}
-                setContactPhone={setContactPhone}
-                setDescription={setDescription}
-                setDueDate={setDueDate}
-                setMode={setMode}
-                setPanelMode={setPanelMode}
-                setRepaymentAmount={setRepaymentAmount}
-                setRepaymentDate={setRepaymentDate}
-                setRepaymentKind={setRepaymentKind}
-                setSelectedBorrowingId={setSelectedBorrowingId}
-                setSelectedReceivableId={setSelectedReceivableId}
-                setWriteOffAmount={setWriteOffAmount}
-                submitting={submitting}
-                writeOffAmount={writeOffAmount}
-                onAccountChange={handleAccountChange}
-                onCreateContact={handleCreateContact}
-                onCreateRecord={handleCreateRecord}
-                onDeactivateContact={handleDeactivateContact}
-                onRepayment={handleRepayment}
-                onWriteOff={handleWriteOff}
-              />
-            ) : (
-              <EmptyState>
-                <UserRound className="mx-auto h-7 w-7 text-[#d6ff63]" />
-                <p className="mt-3 text-sm font-semibold text-[#f7fbf5]">
-                  Add a contact to start a people ledger.
-                </p>
-                <Button
-                  className="mt-4 bg-[#d6ff63] text-[#101512]"
-                  onClick={() => setPanelMode("contact")}
-                  type="button"
-                >
-                  <Plus className="h-4 w-4" />
-                  Add person
-                </Button>
-              </EmptyState>
-            )}
-          </div>
-        </section>
-      </div>
+          {selectedContact || panelMode === "contact" ? (
+            <ActionPanel
+              accountId={accountId}
+              activityDate={activityDate}
+              amount={amount}
+              contactEmail={contactEmail}
+              contactName={contactName}
+              contactPhone={contactPhone}
+              deactivating={deactivating}
+              description={description}
+              dueDate={dueDate}
+              ledger={ledger}
+              mode={mode}
+              moneyAccounts={moneyAccounts}
+              openBorrowings={selectedOpenBorrowings}
+              openReceivables={selectedOpenReceivables}
+              panelMode={panelMode}
+              repaymentAmount={repaymentAmount}
+              repaymentDate={repaymentDate}
+              repaymentKind={repaymentKind}
+              selectedBorrowingId={selectedBorrowingId}
+              selectedBorrowings={selectedBorrowings}
+              selectedContact={selectedContact}
+              selectedReceivableId={selectedReceivableId}
+              selectedReceivables={selectedReceivables}
+              setActivityDate={setActivityDate}
+              setAmount={setAmount}
+              setContactEmail={setContactEmail}
+              setContactName={setContactName}
+              setContactPhone={setContactPhone}
+              setDescription={setDescription}
+              setDueDate={setDueDate}
+              setMode={setMode}
+              setPanelMode={setPanelMode}
+              setRepaymentAmount={setRepaymentAmount}
+              setRepaymentDate={setRepaymentDate}
+              setRepaymentKind={setRepaymentKind}
+              setSelectedBorrowingId={setSelectedBorrowingId}
+              setSelectedReceivableId={setSelectedReceivableId}
+              setWriteOffAmount={setWriteOffAmount}
+              submitting={submitting}
+              writeOffAmount={writeOffAmount}
+              onAccountChange={handleAccountChange}
+              onCreateContact={handleCreateContact}
+              onCreateRecord={handleCreateRecord}
+              onDeactivateContact={handleDeactivateContact}
+              onRepayment={handleRepayment}
+              onWriteOff={handleWriteOff}
+            />
+          ) : (
+            <EmptyState>
+              <UserRound className="mx-auto h-7 w-7 text-[#d6ff63]" />
+              <p className="mt-3 text-sm font-semibold text-[#f7fbf5]">
+                Add a contact to start a people ledger.
+              </p>
+              <Button
+                className="mt-4 bg-[#d6ff63] text-[#101512]"
+                onClick={() => setPanelMode("contact")}
+                type="button"
+              >
+                <Plus className="h-4 w-4" />
+                Add person
+              </Button>
+            </EmptyState>
+          )}
+        </div>
+      </section>
     </div>
   );
 }
@@ -819,8 +849,8 @@ function ActionPanel({
     repaymentKind === "RECEIVABLE" ? openReceivables : openBorrowings;
 
   return (
-    <div className="grid content-start gap-5 rounded-lg border border-[#304039] bg-[#17211c] p-5">
-      <div className="flex flex-wrap items-start justify-between gap-4">
+    <div className="grid min-w-0 content-start gap-5 rounded-lg border border-[#304039] bg-[#17211c] p-5">
+      <div className="flex min-w-0 flex-wrap items-start justify-between gap-4">
         <div>
           <h2 className="text-lg font-bold text-[#f7fbf5]">
             {getPanelTitle(panelMode)}
@@ -839,7 +869,7 @@ function ActionPanel({
         </Button>
       </div>
 
-      <div className="grid gap-2 sm:grid-cols-4">
+      <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
         <ModeButton
           icon={UsersRound}
           isActive={panelMode === "overview"}
@@ -1152,7 +1182,7 @@ function ActionPanel({
                     Deactivate
                   </Button>
                 </div>
-                <div className="grid gap-5 lg:grid-cols-2">
+                <div className="grid min-w-0 gap-5 lg:grid-cols-2">
                   <RecordList
                     empty="No receivables for this person."
                     records={selectedReceivables}
@@ -1240,13 +1270,13 @@ function ContactRow({
   return (
     <button
       className={cn(
-        "grid w-full gap-4 rounded-lg border border-[#304039] bg-[#17211c] p-4 text-left transition hover:border-[#d6ff63]/60",
+        "grid w-full min-w-0 gap-4 rounded-lg border border-[#304039] bg-[#17211c] p-4 text-left transition hover:border-[#d6ff63]/60",
         isSelected && "border-[#d6ff63] bg-[#1d2a22]",
       )}
       onClick={onClick}
       type="button"
     >
-      <div className="flex items-start justify-between gap-3">
+      <div className="flex min-w-0 items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="truncate text-base font-bold text-[#f7fbf5]">
             {contact.name}
@@ -1299,7 +1329,7 @@ function LedgerPreview({
       onClick={onClick}
       type="button"
     >
-      <div className="flex items-start justify-between gap-3">
+      <div className="flex min-w-0 items-start justify-between gap-3">
         <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#253229] text-[#d6ff63]">
           <Icon className="h-4 w-4" />
         </div>
@@ -1320,10 +1350,11 @@ function RecordList({
   records: Array<Receivable | Borrowing>;
   title: string;
 }) {
+  const { formatDate } = useSettings();
   return (
-    <div className="rounded-lg border border-[#304039] bg-[#17211c] p-4">
-      <div className="mb-4 flex items-start justify-between gap-3">
-        <div>
+    <div className="min-w-0 rounded-lg border border-[#304039] bg-[#17211c] p-4">
+      <div className="mb-4 flex min-w-0 items-start justify-between gap-3">
+        <div className="min-w-0">
           <h3 className="text-base font-bold text-[#f7fbf5]">{title}</h3>
           <p className="text-sm text-[#9eb1a5]">
             Open, partial, paid, and overdue records.
@@ -1336,20 +1367,22 @@ function RecordList({
           {empty}
         </div>
       ) : (
-        <div className="grid gap-2">
+        <div className="grid min-w-0 grid-cols-1 gap-2">
           {records.map((record) => (
             <div
-              className="grid gap-2 border-t border-[#304039] py-3 first:border-t-0 first:pt-0 last:pb-0"
+              className="grid min-w-0 grid-cols-1 gap-2 border-t border-[#304039] py-3 first:border-t-0 first:pt-0 last:pb-0"
               key={record.id}
             >
-              <div className="flex items-start justify-between gap-4">
+              <div className="flex min-w-0 items-start justify-between gap-4">
                 <div className="min-w-0">
                   <p className="truncate text-sm font-bold text-[#f7fbf5]">
                     {record.description}
                   </p>
                   <p className="mt-1 truncate text-xs font-semibold text-[#9eb1a5]">
                     {record.contact?.name ?? "Contact"}
-                    {record.due_date ? ` · due ${record.due_date}` : ""}
+                    {record.due_date
+                      ? ` · due ${formatDate(record.due_date)}`
+                      : ""}
                   </p>
                 </div>
                 <p className="shrink-0 text-right text-sm font-bold text-[#f7fbf5]">
@@ -1570,9 +1603,11 @@ function DetailRow({
   label: string;
 }) {
   return (
-    <div className="flex items-start justify-between gap-4 border-t border-[#304039] pt-3 first:border-t-0 first:pt-0">
-      <dt className="text-xs font-bold uppercase text-[#9eb1a5]">{label}</dt>
-      <dd className="text-right text-sm font-semibold text-[#f7fbf5]">
+    <div className="flex min-w-0 items-start justify-between gap-4 border-t border-[#304039] pt-3 first:border-t-0 first:pt-0">
+      <dt className="shrink-0 text-xs font-bold uppercase text-[#9eb1a5]">
+        {label}
+      </dt>
+      <dd className="min-w-0 break-words text-right text-sm font-semibold text-[#f7fbf5]">
         {children}
       </dd>
     </div>

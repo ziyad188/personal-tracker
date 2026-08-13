@@ -18,6 +18,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { PanelSkeleton } from "@/components/ui/skeleton";
+import { useSettings } from "@/components/providers/settings-provider";
 import { listAccounts, type Account } from "@/lib/api/accounts";
 import { getSafeToSpend, type SafeToSpend } from "@/lib/api/budgets";
 import {
@@ -228,9 +230,8 @@ export function GoalsPanel() {
 
   if (loading) {
     return (
-      <div className="flex min-h-60 items-center justify-center text-sm font-medium text-[#9eb1a5]">
-        <Loader2 className="mr-2 h-4 w-4 animate-spin text-[#d6ff63]" />
-        Loading goals...
+      <div className="p-4 sm:p-6">
+        <PanelSkeleton />
       </div>
     );
   }
@@ -266,7 +267,7 @@ export function GoalsPanel() {
         </div>
       </section>
 
-      <section className="grid gap-3 border-b border-[#304039] px-4 py-4 sm:px-6 lg:grid-cols-4">
+      <section className="grid gap-3 border-b border-[#304039] px-4 py-4 sm:grid-cols-2 sm:px-6 lg:grid-cols-4">
         <Metric icon={Target} label="Active goals" value={activeGoals.length} />
         <Metric
           icon={Gauge}
@@ -332,7 +333,7 @@ export function GoalsPanel() {
           </div>
 
           <section className="grid gap-2 border-t border-[#304039] pt-4">
-            <div className="flex items-center justify-between gap-3">
+            <div className="flex min-w-0 items-center justify-between gap-3">
               <h2 className="text-sm font-bold">Planned expenses</h2>
               <Badge className="bg-[#253229] text-[#d6ff63]">
                 {plannedExpenses.length}
@@ -480,7 +481,7 @@ function WorkspacePanel({
         </Button>
       </div>
 
-      <div className="grid gap-2 sm:grid-cols-5">
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-5">
         <ModeButton
           icon={Gauge}
           isActive={panelMode === "overview"}
@@ -859,6 +860,7 @@ type WorkspacePanelProps = {
 };
 
 function GoalHero({ goal }: { goal: Goal }) {
+  const { formatDate } = useSettings();
   return (
     <div className="overflow-hidden rounded-lg border border-[#304039] bg-[#17211c]">
       <div className="relative min-h-56 p-5">
@@ -871,7 +873,7 @@ function GoalHero({ goal }: { goal: Goal }) {
               </p>
               <h2 className="mt-2 text-2xl font-bold">{goal.name}</h2>
               <p className="mt-1 text-sm text-[#9eb1a5]">
-                Target {goal.target_date} / priority {goal.priority}
+                Target {formatDate(goal.target_date)} / priority {goal.priority}
               </p>
             </div>
             <Badge
@@ -908,6 +910,7 @@ function GoalHero({ goal }: { goal: Goal }) {
 }
 
 function GoalDetails({ goal }: { goal: Goal }) {
+  const { formatDate } = useSettings();
   return (
     <div className="grid gap-5">
       <div className="grid gap-4 md:grid-cols-2">
@@ -931,7 +934,9 @@ function GoalDetails({ goal }: { goal: Goal }) {
           </Detail>
           <Detail label="Months left">{goal.progress.months_remaining}</Detail>
           <Detail label="Estimated done">
-            {goal.progress.estimated_completion_date ?? "Not estimated"}
+            {goal.progress.estimated_completion_date
+              ? formatDate(goal.progress.estimated_completion_date)
+              : "Not estimated"}
           </Detail>
           <Detail label="Linked accounts">{goal.linked_accounts.length}</Detail>
         </div>
@@ -941,10 +946,12 @@ function GoalDetails({ goal }: { goal: Goal }) {
           <h3 className="text-sm font-bold">Recent contributions</h3>
           {goal.contributions.slice(0, 4).map((item) => (
             <div
-              className="flex items-center justify-between gap-3 rounded-lg border border-[#304039] bg-[#101512] px-4 py-3 text-sm"
+              className="flex min-w-0 items-center justify-between gap-3 rounded-lg border border-[#304039] bg-[#101512] px-4 py-3 text-sm"
               key={item.id}
             >
-              <span className="text-[#9eb1a5]">{item.contribution_date}</span>
+              <span className="text-[#9eb1a5]">
+                {formatDate(item.contribution_date)}
+              </span>
               <span className="font-bold">
                 {formatMoney(item.amount, item.currency)}
               </span>
@@ -965,6 +972,7 @@ function GoalRow({
   isSelected: boolean;
   onClick: () => void;
 }) {
+  const { formatDate } = useSettings();
   return (
     <button
       className={cn(
@@ -976,16 +984,16 @@ function GoalRow({
       onClick={onClick}
       type="button"
     >
-      <div className="flex items-start justify-between gap-3">
+      <div className="flex min-w-0 items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="truncate text-sm font-bold">{goal.name}</p>
           <p className="mt-1 truncate text-xs text-[#9eb1a5]">
-            {goal.target_date} / {goal.goal_type}
+            {formatDate(goal.target_date)} / {goal.goal_type}
           </p>
         </div>
         <Badge className="bg-[#101512] text-[#d6ff63]">{goal.status}</Badge>
       </div>
-      <div className="flex items-center justify-between gap-3 text-sm">
+      <div className="flex min-w-0 items-center justify-between gap-3 text-sm">
         <span className="font-bold">
           {formatMoney(goal.progress.current_amount, goal.currency)}
         </span>
@@ -999,17 +1007,18 @@ function GoalRow({
 }
 
 function PlannedExpenseRow({ expense }: { expense: PlannedExpense }) {
+  const { formatDate } = useSettings();
   const percent = Math.min(
     (Number(expense.saved_amount) / Number(expense.expected_amount)) * 100,
     100,
   );
   return (
     <div className="grid gap-3 rounded-lg border border-[#304039] bg-[#17211c] p-4">
-      <div className="flex items-start justify-between gap-3">
+      <div className="flex min-w-0 items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="truncate text-sm font-bold">{expense.name}</p>
           <p className="mt-1 text-xs text-[#9eb1a5]">
-            {expense.expected_date} / {expense.status}
+            {formatDate(expense.expected_date)} / {expense.status}
           </p>
         </div>
         <span className="text-sm font-bold">
@@ -1054,9 +1063,9 @@ function Fact({ label, value }: { label: string; value: ReactNode }) {
 
 function Detail({ children, label }: { children: ReactNode; label: string }) {
   return (
-    <div className="flex items-center justify-between gap-3 text-sm">
-      <span className="text-[#9eb1a5]">{label}</span>
-      <span className="text-right font-semibold text-[#f7fbf5]">
+    <div className="flex min-w-0 items-center justify-between gap-3 text-sm">
+      <span className="shrink-0 text-[#9eb1a5]">{label}</span>
+      <span className="min-w-0 break-words text-right font-semibold text-[#f7fbf5]">
         {children}
       </span>
     </div>

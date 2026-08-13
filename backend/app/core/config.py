@@ -23,6 +23,14 @@ class Settings(BaseSettings):
     initial_owner_password: str | None = None
     initial_owner_name: str = "Owner"
 
+    public_app_url: str = "http://localhost:3000"
+    smtp_host: str | None = None
+    smtp_port: int = 587
+    smtp_username: str | None = None
+    smtp_password: str | None = None
+    smtp_from_email: str | None = None
+    smtp_use_tls: bool = True
+
     model_config = SettingsConfigDict(
         env_file=".env",
         env_file_encoding="utf-8",

@@ -39,6 +39,20 @@ export function login(email: string, password: string) {
   });
 }
 
+export function forgotPassword(email: string) {
+  return apiClient<{ reset_token: string | null }>("/auth/forgot-password", {
+    method: "POST",
+    body: JSON.stringify({ email }),
+  });
+}
+
+export function resetPassword(token: string, newPassword: string) {
+  return apiClient<{ status: string }>("/auth/reset-password", {
+    method: "POST",
+    body: JSON.stringify({ token, new_password: newPassword }),
+  });
+}
+
 export function getMe(accessToken: string) {
   return apiClient<User>("/auth/me", {
     headers: bearerHeaders(accessToken),

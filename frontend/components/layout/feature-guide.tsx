@@ -500,7 +500,7 @@ export function FeatureGuide({ pathname }: { pathname: string }) {
             type="button"
           />
           <section className="relative grid max-h-[88vh] w-full max-w-3xl overflow-hidden rounded-lg border border-[#304039] bg-[#101512] text-[#f7fbf5] shadow-2xl">
-            <div className="flex items-start justify-between gap-4 border-b border-[#304039] p-5">
+            <div className="flex min-w-0 items-start justify-between gap-4 border-b border-[#304039] p-5">
               <div>
                 <p className="text-xs font-bold uppercase text-[#d9ff63]">
                   Page guide
@@ -512,7 +512,7 @@ export function FeatureGuide({ pathname }: { pathname: string }) {
               </div>
               <button
                 aria-label="Close page guide"
-                className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-[#17231e] text-[#9eb1a5] hover:bg-[#24362e] hover:text-[#f7fbf5]"
+                className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-[#17231e] text-[#9eb1a5] hover:bg-[#24362e] hover:text-[#f7fbf5]"
                 onClick={() => setOpen(false)}
                 type="button"
               >

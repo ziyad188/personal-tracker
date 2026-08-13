@@ -20,6 +20,10 @@ import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Skeleton } from "@/components/ui/skeleton";
+import { useConfirm } from "@/components/providers/confirm-provider";
+import { useToast } from "@/components/providers/toast-provider";
+import { getErrorMessage } from "@/lib/api/error";
 import {
   archiveAccount,
   createAccount,
@@ -84,6 +88,8 @@ const emptySummary: AccountListSummary = {
 };
 
 export function AccountsPanel() {
+  const confirm = useConfirm();
+  const toast = useToast();
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [summary, setSummary] = useState<AccountListSummary>(emptySummary);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -213,24 +219,38 @@ export function AccountsPanel() {
     setSubmitting(false);
   }
 
-  async function handleArchive(accountId: string) {
+  async function handleArchive(accountId: string, accountName: string) {
     const accessToken = getAccessToken();
     if (!accessToken) {
       setError("Sign in to archive accounts.");
       return;
     }
 
+    const confirmed = await confirm({
+      title: `Archive "${accountName}"?`,
+      description:
+        "Archived accounts are hidden from lists by default but can be restored later.",
+      confirmLabel: "Archive",
+      destructive: true,
+    });
+    if (!confirmed) return;
+
     setArchivingId(accountId);
     setError("");
     setStatus("");
-    const response = await archiveAccount(accessToken, accountId).catch(() => {
-      setError("Unable to archive account.");
-      return null;
-    });
+    let lastError: unknown = null;
+    const response = await archiveAccount(accessToken, accountId).catch(
+      (err) => {
+        lastError = err;
+        return null;
+      },
+    );
 
     if (response?.data) {
-      setStatus("Account archived.");
+      toast.success(`${accountName} archived.`);
       await loadAccounts();
+    } else {
+      toast.error(getErrorMessage(lastError, "Unable to archive account."));
     }
     setArchivingId(null);
   }
@@ -282,7 +302,7 @@ export function AccountsPanel() {
             </p>
           </div>
 
-          <div className="grid min-w-72 gap-4 rounded-lg bg-[#111b16] p-5 text-[#f7fbf5]">
+          <div className="grid min-w-0 gap-4 rounded-lg bg-[#111b16] p-5 text-[#f7fbf5] sm:min-w-72">
             <SummaryMetric
               label="Active"
               value={String(summary.active_count)}
@@ -320,7 +340,7 @@ export function AccountsPanel() {
 
       <section className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_420px]">
         <div className="grid gap-5 rounded-lg bg-[#17231e] p-5 text-[#f7fbf5] sm:p-6">
-          <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex min-w-0 flex-wrap items-center justify-between gap-4">
             <div>
               <h2 className="text-2xl font-semibold tracking-normal">
                 Account list
@@ -339,8 +359,8 @@ export function AccountsPanel() {
             </button>
           </div>
 
-          <div className="grid gap-3 lg:grid-cols-[1fr_220px_auto]">
-            <label className="relative block">
+          <div className="flex flex-wrap items-center gap-3">
+            <label className="relative block min-w-[180px] flex-1">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#819287]" />
               <Input
                 className="h-11 border-[#304039] bg-[#111b16] pl-10 text-[#f8fff8] placeholder:text-[#6f7f74] focus-visible:ring-[#d9ff63]"
@@ -350,7 +370,7 @@ export function AccountsPanel() {
               />
             </label>
             <select
-              className="h-11 rounded-lg border border-[#304039] bg-[#111b16] px-3 text-sm font-semibold text-[#e8f1e8] outline-none"
+              className="h-11 min-w-[150px] flex-1 rounded-lg border border-[#304039] bg-[#111b16] px-3 text-sm font-semibold text-[#e8f1e8] outline-none"
               onChange={(event) =>
                 setTypeFilter(event.target.value as TypeFilter)
               }
@@ -363,7 +383,7 @@ export function AccountsPanel() {
                 </option>
               ))}
             </select>
-            <label className="flex h-11 items-center gap-2 rounded-lg bg-[#111b16] px-3 text-sm font-semibold text-[#9eb1a5]">
+            <label className="flex h-11 shrink-0 items-center gap-2 rounded-lg bg-[#111b16] px-3 text-sm font-semibold text-[#9eb1a5]">
               <input
                 checked={includeArchived}
                 onChange={(event) => setIncludeArchived(event.target.checked)}
@@ -374,9 +394,14 @@ export function AccountsPanel() {
           </div>
 
           {loading ? (
-            <div className="flex min-h-72 items-center justify-center text-sm font-medium text-[#9eb1a5]">
-              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-              Loading accounts...
+            <div
+              className="grid gap-2"
+              role="status"
+              aria-label="Loading accounts"
+            >
+              <Skeleton className="h-16 w-full rounded-lg" />
+              <Skeleton className="h-16 w-full rounded-lg" />
+              <Skeleton className="h-16 w-full rounded-lg" />
             </div>
           ) : visibleAccounts.length === 0 ? (
             <EmptyState>
@@ -403,7 +428,7 @@ export function AccountsPanel() {
                   account={account}
                   archiving={archivingId === account.id}
                   key={account.id}
-                  onArchive={() => void handleArchive(account.id)}
+                  onArchive={() => void handleArchive(account.id, account.name)}
                   onEdit={() => openEditForm(account)}
                   onSelect={() => setSelectedId(account.id)}
                   selected={selectedAccount?.id === account.id}
@@ -427,7 +452,9 @@ export function AccountsPanel() {
             <AccountDetailPanel
               account={selectedAccount}
               icon={selectedType?.icon ?? Landmark}
-              onArchive={() => void handleArchive(selectedAccount.id)}
+              onArchive={() =>
+                void handleArchive(selectedAccount.id, selectedAccount.name)
+              }
               onEdit={() => openEditForm(selectedAccount)}
               archiving={archivingId === selectedAccount.id}
             />
@@ -461,7 +488,7 @@ function AccountRow({
   return (
     <div
       className={cn(
-        "grid gap-3 rounded-lg border px-3 py-3 transition lg:grid-cols-[minmax(0,1.2fr)_160px_160px_auto]",
+        "grid gap-3 rounded-lg border px-3 py-3 transition md:grid-cols-[minmax(0,1.2fr)_160px_160px_auto]",
         selected
           ? "border-[#d9ff63] bg-[#1f3328]"
           : "border-transparent bg-transparent hover:bg-[#1d2b24]",
@@ -522,7 +549,7 @@ function AccountRow({
       <div className="flex items-center gap-2 lg:justify-end">
         <button
           aria-label={`Edit ${account.name}`}
-          className="grid h-9 w-9 place-items-center rounded-lg bg-[#24362e] text-[#d9ff63] hover:bg-[#304039]"
+          className="grid h-10 w-10 place-items-center rounded-lg bg-[#24362e] text-[#d9ff63] hover:bg-[#304039]"
           onClick={onEdit}
           type="button"
         >
@@ -531,7 +558,7 @@ function AccountRow({
         {account.status === "ACTIVE" ? (
           <button
             aria-label={`Archive ${account.name}`}
-            className="grid h-9 w-9 place-items-center rounded-lg bg-[#24362e] text-[#fb7185] hover:bg-[#3a171f]"
+            className="grid h-10 w-10 place-items-center rounded-lg bg-[#24362e] text-[#fb7185] hover:bg-[#3a171f]"
             disabled={archiving}
             onClick={onArchive}
             type="button"
@@ -578,7 +605,7 @@ function AccountDetailPanel({
         <div className="flex gap-2">
           <button
             aria-label="Edit account"
-            className="grid h-9 w-9 place-items-center rounded-lg bg-[#24362e] text-[#d9ff63] hover:bg-[#304039]"
+            className="grid h-10 w-10 place-items-center rounded-lg bg-[#24362e] text-[#d9ff63] hover:bg-[#304039]"
             onClick={onEdit}
             type="button"
           >
@@ -587,7 +614,7 @@ function AccountDetailPanel({
           {account.status === "ACTIVE" ? (
             <button
               aria-label="Archive account"
-              className="grid h-9 w-9 place-items-center rounded-lg bg-[#24362e] text-[#fb7185] hover:bg-[#3a171f]"
+              className="grid h-10 w-10 place-items-center rounded-lg bg-[#24362e] text-[#fb7185] hover:bg-[#3a171f]"
               disabled={archiving}
               onClick={onArchive}
               type="button"
@@ -665,7 +692,7 @@ function AccountFormPanel({
         </div>
         <button
           aria-label="Close account form"
-          className="grid h-9 w-9 place-items-center rounded-lg bg-[#24362e] text-[#9eb1a5] hover:bg-[#304039] hover:text-[#f7fbf5]"
+          className="grid h-10 w-10 place-items-center rounded-lg bg-[#24362e] text-[#9eb1a5] hover:bg-[#304039] hover:text-[#f7fbf5]"
           onClick={onClose}
           type="button"
         >
@@ -836,20 +863,24 @@ function AccountFormPanel({
 
 function SummaryMetric({ label, value }: { label: string; value: string }) {
   return (
-    <div className="flex items-center justify-between gap-4 border-t border-[#304039] pt-3 first:border-t-0 first:pt-0">
-      <span className="text-xs font-bold uppercase text-[#9eb1a5]">
+    <div className="flex min-w-0 items-center justify-between gap-4 border-t border-[#304039] pt-3 first:border-t-0 first:pt-0">
+      <span className="shrink-0 text-xs font-bold uppercase text-[#9eb1a5]">
         {label}
       </span>
-      <span className="text-sm font-semibold text-[#f7fbf5]">{value}</span>
+      <span className="min-w-0 truncate text-sm font-semibold text-[#f7fbf5]">
+        {value}
+      </span>
     </div>
   );
 }
 
 function Detail({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="flex items-start justify-between gap-4 border-t border-[#304039] pt-3 first:border-t-0 first:pt-0">
-      <dt className="text-xs font-bold uppercase text-[#9eb1a5]">{label}</dt>
-      <dd className="text-right text-sm font-semibold text-[#f7fbf5]">
+    <div className="flex min-w-0 items-start justify-between gap-4 border-t border-[#304039] pt-3 first:border-t-0 first:pt-0">
+      <dt className="shrink-0 text-xs font-bold uppercase text-[#9eb1a5]">
+        {label}
+      </dt>
+      <dd className="min-w-0 break-words text-right text-sm font-semibold text-[#f7fbf5]">
         {children}
       </dd>
     </div>
